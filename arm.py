@@ -14,6 +14,7 @@ Run this file by itself to control the arm by typing:
     python arm.py
 """
 
+import argparse
 import json
 import time
 
@@ -67,24 +68,32 @@ class Arm:
         line = json.dumps(command) + "\n"
         self.serial.write(line.encode("utf-8"))
 
-    def read_reply(self, wanted_type, timeout=15):
+    def read_reply(self, wanted_type, timeout=15, diagnostic=False):
         """Wait for a reply from the arm whose "T" matches wanted_type."""
-        end_time = time.time() + timeout
-        while time.time() < end_time:
+        end_time = time.monotonic() + timeout
+        last_line = None
+        while time.monotonic() < end_time:
             raw = self.serial.readline().decode("utf-8", errors="ignore").strip()
+            if raw:
+                last_line = raw
             if not raw.startswith("{"):
                 continue
             try:
                 data = json.loads(raw)
             except json.JSONDecodeError:
                 continue
-            if data.get("T") == wanted_type:
+            if isinstance(data, dict) and data.get("T") == wanted_type:
                 return data
+        if diagnostic:
+            if last_line is None:
+                print("No nonempty serial line received from the arm over USB.")
+            else:
+                print(f"Expected reply T={wanted_type}. Last serial line: {last_line!r}")
         return None
 
     # ----- simple actions -----
 
-    def where(self, timeout=15):
+    def where(self, timeout=15, diagnostic=False):
         """
         Ask the arm for its current position.
         Returns a dict with x, y, z in mm (and joint angles), or None.
@@ -94,7 +103,7 @@ class Arm:
         """
         self.serial.reset_input_buffer()
         self.send({"T": 105})
-        return self.read_reply(1051, timeout)
+        return self.read_reply(1051, timeout, diagnostic)
 
     def wait_until_still(self):
         """Wait for the current move to finish."""
@@ -163,7 +172,21 @@ Commands you can type:
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Control the arm over USB.")
+    parser.add_argument("--where", action="store_true", help="Read position once and exit.")
+    args = parser.parse_args()
+
     arm = Arm()
+    if args.where:
+        try:
+            pos = arm.where(timeout=5, diagnostic=True)
+            if pos is None:
+                return 1
+            print(json.dumps(pos))
+            return 0
+        finally:
+            arm.close()
+
     print(HELP)
     try:
         while True:
@@ -179,7 +202,7 @@ def main():
             elif cmd == "home":
                 arm.home()
             elif cmd == "where":
-                pos = arm.where()
+                pos = arm.where(diagnostic=True)
                 if pos:
                     print(f"x={pos['x']:.0f}  y={pos['y']:.0f}  z={pos['z']:.0f}  (mm)")
                 else:
@@ -207,4 +230,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
