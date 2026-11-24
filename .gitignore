@@ -1,0 +1,16 @@
+# Model files download by themselves
+*.pt
+
+# Photos and training output
+dataset/
+runs/
+detection_*.jpg
+tabletop_test.jpg
+
+# Python
+__pycache__/
+.venv/
+venv/
+
+# Mac
+.DS_Store
