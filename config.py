@@ -8,7 +8,7 @@ Change numbers in this file, not inside the other scripts.
 # Which camera to use. 0 is usually the laptop's built-in camera,
 # 1 is usually the USB webcam (the NexiGo). Try the other number if the
 # wrong camera opens.
-CAMERA_INDEX = 1
+CAMERA_INDEX = 0
 
 # ---------- Object detection ----------
 # The YOLO model file. "yolo11n.pt" is the small pretrained model that
@@ -39,7 +39,7 @@ ARM_SPEED = 0.15
 
 # Gripper values in radians. The arm accepts 1.08 (fully open) to 3.14
 # (fully closed). Test these in Step 1 of the README and update them.
-GRIPPER_OPEN = 1.6
+GRIPPER_OPEN = 1.09
 GRIPPER_CLOSED = 2.9
 
 # Wrist angle in radians. 0 means the gripper points straight forward.
