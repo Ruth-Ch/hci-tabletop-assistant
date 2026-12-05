@@ -34,20 +34,22 @@ Before using the real arm: **[controller/docs/SAFETY.md](controller/docs/SAFETY.
 |---|---|
 | `controller/` | The accessible control station (Flask backend, React frontend, tests, docs) |
 | `controller/docs/` | Safety & commissioning, firmware/protocol notes, research method & data dictionary |
-| `arm.py`, `config.py`, `calibrate.py`, `pick_and_place.py`, `detect_objects.py` | **Legacy** scripts from the original autonomous scope, kept working as they were |
-| `docs/legacy_pick_and_place.md` | The original step‑by‑step guide for those scripts |
-| `yolo11n.pt` | Pretrained YOLO model used by `detect_objects.py` and the controller's optional detection overlay (git‑ignored, downloads automatically) |
+| `arm.py`, `config.py` | Small legacy USB command-line tool for quick diagnostics, e.g. `python arm.py --where` (needs `pyserial`, included in `controller/requirements.txt`) |
+| `yolo11n.pt` | Pretrained YOLO model for the controller's optional detection overlay (git‑ignored; downloaded automatically if missing) |
 
-### Legacy scripts — read before running
+### `arm.py` — read before running
 
-They talk to the arm directly and bypass every safety mechanism in the
-controller. Known issues (details in
-[controller/docs/FIRMWARE_NOTES.md](controller/docs/FIRMWARE_NOTES.md)):
-`arm.py` sends the gripper at unlimited servo speed and has an unvalidated
-`raw` command; `pick_and_place.py` sends the arm home on exit, errors and
-after a stop; `calibrate.py` switches motor torque off. **Never run them while
-the controller is connected**, and close them before starting it.
+It talks to the arm directly and bypasses every safety mechanism in the
+controller: it sends the gripper at unlimited servo speed, `limp` turns motor
+torque off (the arm drops), and `raw` sends any JSON unvalidated (details in
+[controller/docs/FIRMWARE_NOTES.md](controller/docs/FIRMWARE_NOTES.md)).
+The read-only `python arm.py --where` is the safe use. **Never run it while the
+controller is connected**, and close it before starting the controller.
 
-Removed in the re‑scope (available in git history at commit `77a293a`):
-`calibration_demo.py`, `camera_test.py`, `live_test.py`, `collect_photos.py`,
-`train.py`.
+### Removed in the re‑scope
+
+The autonomous pipeline (`calibrate.py`, `pick_and_place.py`,
+`detect_objects.py`, its step-by-step guide and `requirements.txt`) and the
+earlier experiments (`calibration_demo.py`, `camera_test.py`, `live_test.py`,
+`collect_photos.py`, `train.py`) were removed. All of them remain in git
+history; `git show 77a293a:pick_and_place.py` prints the last version.

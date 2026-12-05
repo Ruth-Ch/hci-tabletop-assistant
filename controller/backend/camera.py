@@ -1,6 +1,6 @@
 """Workspace camera: background capture, MJPEG preview, optional YOLO overlay.
 
-This reuses the approach that worked on our hardware (detect_objects.py):
+This reuses the approach that worked on our hardware (the former detect_objects.py):
 OpenCV reads single frames (AVFoundation on macOS), the camera is warmed up
 for ~8 s to fix the initially underexposed image, and individual frames are
 passed to YOLO - Ultralytics' own streaming is not used.

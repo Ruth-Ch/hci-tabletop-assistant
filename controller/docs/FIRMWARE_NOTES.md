@@ -141,10 +141,10 @@ the commissioning checklist requires other controllers to be disconnected.
 | `arm.py` `move_to()` | Uses blocking `T:104` with `t = WRIST_DOWN = 1.57` (unverified; in the firmware frame t = π/2 does point the tool straight down, but this was never checked on our arm) and `r:0`, which resets roll and can trigger the stale-roll jump. |
 | `arm.py` `where()` | Clears the input buffer, then takes the first `T:1051` line — with streaming feedback that may be a line from just before a move finished. "Answer = move done" only holds for blocking T:104. |
 | `arm.py` CLI | `raw {...}` sends any JSON (including T:0 / T:210) without validation. `limp` turns torque off. |
-| `pick_and_place.py` | Calls `arm.home()` in `finally`, i.e. **moves the arm on shutdown, Ctrl-C and errors**, and after a Space "stop". Space is only checked between blocking steps. |
-| `calibrate.py` | Turns torque off (`motors_off`) for hand-guiding; homes the arm at the end of calibration and test. |
-| `config.py` | `GRIPPER_OPEN/CLOSED` comment says "1.08 fully open, 3.14 fully closed"; the firmware clamp is 1.074–3.98 rad and our measured empty-closed value is 3.13. |
+| `pick_and_place.py` (removed) | Called `arm.home()` in `finally`, i.e. **moved the arm on shutdown, Ctrl-C and errors**, and after a Space "stop". Space was only checked between blocking steps. |
+| `calibrate.py` (removed) | Turned torque off (`motors_off`) for hand-guiding; homed the arm at the end of calibration and test. |
+| `config.py` (old version) | Gripper comment said "1.08 fully open, 3.14 fully closed"; the firmware clamp is 1.074–3.98 rad and our measured empty-closed value is 3.13. Corrected in the trimmed file. |
 
-These scripts are kept because they work for their original purpose, but they
-must never run while the controller is connected, and their unsafe behaviours
-above should be understood before use.
+Only `arm.py` and `config.py` remain in the repository, as a diagnostic tool.
+`arm.py` must never run while the controller is connected, and its unsafe
+behaviours above should be understood before use.

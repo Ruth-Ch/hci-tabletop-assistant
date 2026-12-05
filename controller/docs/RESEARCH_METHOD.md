@@ -5,8 +5,8 @@
 The project started as autonomous object retrieval for people with limited
 upper-limb mobility: YOLO detected cups, bottles and remotes, a homography
 mapped camera pixels to arm coordinates, and the arm picked the chosen object
-and dropped it in a tray (`pick_and_place.py`, see
-[docs/legacy_pick_and_place.md](../../docs/legacy_pick_and_place.md)).
+and dropped it in a tray (`pick_and_place.py`; removed in the re-scope and
+kept in git history at commit `77a293a`).
 
 After implementation and testing we narrowed the scope. Reliable autonomous
 grasping needed more calibration accuracy, perception robustness and safety
