@@ -5,7 +5,7 @@ our HCI practicum's Wizard‑of‑Oz studies. It replaces the manufacturer's
 `192.168.4.1` page with operator‑relative, step‑by‑step controls, live
 feedback, a camera view, saved positions and research‑session logging.
 
-> **Status:** software‑tested with a simulated arm (179 automated tests).
+> **Status:** software‑tested with a simulated arm (180 automated tests).
 > **Not yet tested on the physical arm.** Follow [docs/SAFETY.md](docs/SAFETY.md)
 > before any hardware use.
 
@@ -175,7 +175,7 @@ controller/
 cd controller
 python -m pytest            # 155 backend tests (+28 skipped unreachable IK grid points)
 cd frontend
-npm test                    # 24 frontend tests
+npm test                    # 25 frontend tests
 npm run typecheck
 ```
 

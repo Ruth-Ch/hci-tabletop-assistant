@@ -3,7 +3,7 @@ import { useStation } from "./hooks/useStation";
 import { usePreferences } from "./hooks/usePreferences";
 import { useShortcuts, type Shortcut } from "./hooks/useShortcuts";
 import { TopBar, type DialogName } from "./components/TopBar";
-import { Banners } from "./components/Banners";
+import { Banners, Toast } from "./components/Banners";
 import { CartesianPanel, useStepChoice } from "./components/CartesianPanel";
 import { GripperPanel, JointWorkspace, WristPanel } from "./components/ToolPanels";
 import { ArmVisualization } from "./components/ArmVisualization";
@@ -56,11 +56,7 @@ export default function App() {
       <a className="skip-link" href="#main-controls">Skip to controls</a>
       <TopBar open={setDialog} />
       <Banners open={(d) => { if (d === "settings") setSettingsTab("commissioning"); setDialog(d); }} />
-      {notice && (
-        <div className={`notice notice-${notice.tone}`} aria-hidden>
-          {notice.text}
-        </div>
-      )}
+      <Toast notice={notice} />
 
       <main className="workspace" id="main-controls">
         <div className="col col-left">
