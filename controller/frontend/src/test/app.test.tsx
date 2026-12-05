@@ -46,7 +46,7 @@ describe("startup", () => {
   it("every button has an accessible name", async () => {
     installFakeServer(makeState({ connected: true, enabled: true }));
     renderApp();
-    await screen.findByText(/SIMULATION/);
+    await screen.findByText("SIMULATED");
     for (const b of screen.getAllByRole("button")) {
       expect(b).toHaveAccessibleName();
     }
@@ -66,7 +66,7 @@ describe("movement", () => {
   it("keyboard arrows move, but auto-repeat and typing in fields do not", async () => {
     const server = installFakeServer(makeState({ connected: true, enabled: true }));
     renderApp();
-    await screen.findByText(/SIMULATION/);
+    await screen.findByText("SIMULATED");
     await waitFor(() => expect(screen.getByRole("button", { name: "Move forward" })).not.toHaveAttribute("aria-disabled"));
 
     fireEvent.keyDown(document.body, { key: "ArrowUp" });
@@ -98,7 +98,7 @@ describe("movement", () => {
   it("shortcut keys map to gripper and wrist actions", async () => {
     const server = installFakeServer(makeState({ connected: true, enabled: true }));
     renderApp();
-    await screen.findByText(/SIMULATION/);
+    await screen.findByText("SIMULATED");
     await waitFor(() => expect(screen.getByRole("button", { name: "Open gripper" })).not.toHaveAttribute("aria-disabled"));
     fireEvent.keyDown(document.body, { key: "o" });
     await waitFor(() => expect(moveCalls(server)).toHaveLength(1));
@@ -113,7 +113,7 @@ describe("stop", () => {
   it("the STOP button and Escape both send a stop request", async () => {
     const server = installFakeServer(makeState({ connected: true, enabled: true }));
     renderApp();
-    await screen.findByText(/SIMULATION/);
+    await screen.findByText("SIMULATED");
     await userEvent.click(screen.getByRole("button", { name: /STOP/ }));
     fireEvent.keyDown(document.body, { key: "Escape" });
     await waitFor(() => expect(server.calls.filter((c) => c.path === "/api/stop")).toHaveLength(2));
@@ -219,3 +219,18 @@ describe("visualization", () => {
     expect(screen.getByRole("img", { name: /Side view. SIMULATED/ })).toBeInTheDocument();
   });
 });
+
+describe("camera", () => {
+  it("fetches single frames instead of holding an MJPEG stream open", async () => {
+    globalThis.URL.createObjectURL = vi.fn(() => "blob:frame");
+    globalThis.URL.revokeObjectURL = vi.fn();
+    const state = makeState({ connected: true });
+    state.camera = { ...state.camera, status: "live", index: 0, fps: 30 };
+    const server = installFakeServer(state);
+    renderApp();
+    await waitFor(() => expect(server.calls.some((c) => c.path.startsWith("/api/camera/frame.jpg"))).toBe(true));
+    expect(server.calls.some((c) => c.path.includes("/api/camera/stream"))).toBe(false);
+    expect(document.querySelector("img[src*='/stream']")).toBeNull();
+  });
+});
+

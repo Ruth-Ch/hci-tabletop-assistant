@@ -73,22 +73,24 @@ export function ArmVisualization() {
     : "No position feedback; the arm is not drawn.";
 
   return (
-    <figure className="viz" aria-label="Arm visualization">
-      <figcaption className={`viz-status viz-${statusClass}`}>
-        <span className="viz-dot" aria-hidden />
-        <strong>{status}</strong>
-        {t?.age_s !== undefined && t?.age_s !== null && <span>· {fmtNum(t.age_s * 1000, 0)} ms old</span>}
+    <figure className="panel viz" aria-label="Arm visualization">
+      <figcaption className="panel-head">
+        <h2>
+          <span className={`dot dot-${statusClass === "measured" ? "ok" : statusClass === "simulated" ? "sim" : statusClass === "stale" ? "warn" : "idle"}`} aria-hidden />
+          <span className="viz-status">{status}</span>
+        </h2>
+        {t?.age_s !== undefined && t?.age_s !== null && <span className="panel-meta mono">{fmtNum(t.age_s * 1000, 0)} ms</span>}
         <span className="viz-legend" aria-hidden>
-          <i className="lg lg-live" /> {t?.source === "simulated" ? "simulated" : "measured"}
-          <i className="lg lg-ghost" /> requested
-          <i className="lg lg-ws" /> workspace limits{ws && !ws.verified ? " (unverified)" : ""}
+          <span><i className="lg lg-live" />{t?.source === "simulated" ? "simulated" : "measured"}</span>
+          <span><i className="lg lg-ghost" />requested</span>
+          <span><i className="lg lg-ws" />limits{ws && !ws.verified ? " (unverified)" : ""}</span>
         </span>
       </figcaption>
       <p className="sr-only" aria-live="off">{desc}</p>
       <div className="viz-views">
         <svg viewBox={`${SIDE.rMin} ${-SIDE.zMax} ${SIDE.rMax - SIDE.rMin} ${SIDE.zMax - SIDE.zMin}`} role="img" aria-label={`Side view. ${desc}`} preserveAspectRatio="xMidYMid meet">
           <Grid x0={SIDE.rMin} x1={SIDE.rMax} y0={SIDE.zMin} y1={SIDE.zMax} />
-          <text x={SIDE.rMin + 12} y={-SIDE.zMax + 30} className="view-title">SIDE · reach vs height</text>
+          <text x={SIDE.rMin + 12} y={-SIDE.zMax + 30} className="view-title">SIDE VIEW</text>
           <text x={SIDE.rMax - 14} y={-6} className="axis-label" textAnchor="end">reach →</text>
           <text x={8} y={-SIDE.zMax + 60} className="axis-label">↑ z</text>
           {ws && (
@@ -105,7 +107,7 @@ export function ArmVisualization() {
         </svg>
         <svg viewBox={`${TOP.yMin} ${-TOP.xMax} ${TOP.yMax - TOP.yMin} ${TOP.xMax - TOP.xMin}`} role="img" aria-label={`Top view. ${desc}`} preserveAspectRatio="xMidYMid meet">
           <Grid x0={TOP.yMin} x1={TOP.yMax} y0={TOP.xMin} y1={TOP.xMax} />
-          <text x={TOP.yMin + 12} y={-TOP.xMax + 30} className="view-title">TOP · table seen from above</text>
+          <text x={TOP.yMin + 12} y={-TOP.xMax + 30} className="view-title">TOP VIEW</text>
           <text x={6} y={-TOP.xMax + 60} className="axis-label">↑ +X forward</text>
           <text x={TOP.yMin + 12} y={-10} className="axis-label">← +Y arm's left</text>
           {ws && (
