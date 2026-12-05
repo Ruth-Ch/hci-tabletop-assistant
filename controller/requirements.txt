@@ -1,0 +1,8 @@
+# Controller backend. Install with:  pip install -r controller/requirements.txt
+flask>=3.0
+pyserial>=3.5
+opencv-python>=4.8
+numpy>=1.26
+pytest>=8.0
+# Optional: only needed for the object-detection overlay in the camera panel.
+# ultralytics
