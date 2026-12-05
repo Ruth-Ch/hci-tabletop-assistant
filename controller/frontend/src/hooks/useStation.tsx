@@ -27,6 +27,8 @@ interface StationCtx {
   moveOrientation: (action: string, step: number, method: ControlMethod) => Promise<boolean>;
   moveGripper: (action: string, step: number | null, method: ControlMethod) => Promise<boolean>;
   stop: (method?: ControlMethod) => void;
+  /** One click: take control of the console, connect the simulator and enable it. Never touches hardware. */
+  startSimulation: () => Promise<boolean>;
   waitForIdle: (timeoutMs?: number) => Promise<boolean>;
 }
 
@@ -82,7 +84,8 @@ export function StationProvider({ children, pollMs = POLL_MS }: { children: Reac
     let timer: number;
     const loop = async () => {
       await refresh();
-      if (alive) timer = window.setTimeout(loop, stateRef.current ? pollMs : 1000);
+      const moving = !!stateRef.current?.robot.busy;
+      if (alive) timer = window.setTimeout(loop, !stateRef.current ? 1000 : moving ? Math.min(pollMs, 80) : pollMs);
     };
     loop();
     refreshConfig();
@@ -168,6 +171,35 @@ export function StationProvider({ children, pollMs = POLL_MS }: { children: Reac
     [refresh, setNotice],
   );
 
+  const startSimulation = useCallback(async () => {
+    const s = stateRef.current;
+    if (s?.robot.connection.status === "connected" && s.robot.mode === "hardware") {
+      setNotice("Disconnect from the real arm before starting the simulation", "warn");
+      return false;
+    }
+    try {
+      await api.claim(true);
+      if (s?.robot.connection.status !== "connected") await api.post("/api/connect", { kind: "simulation" });
+      // The server needs one feedback reading before control can be enabled.
+      for (let i = 0; i < 20; i++) {
+        try {
+          await api.post("/api/control/enable", {});
+          break;
+        } catch (e) {
+          if ((e as ApiError).code !== "no_feedback" || i === 19) throw e;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+      setNotice("Simulation ready — use the arrows or keyboard to move the virtual arm", "success");
+      await refresh();
+      return true;
+    } catch (e) {
+      setNotice((e as Error).message, "error");
+      await refresh();
+      return false;
+    }
+  }, [refresh, setNotice]);
+
   const waitForIdle = useCallback((timeoutMs = 15000) => {
     return new Promise<boolean>((resolve) => {
       const started = Date.now();
@@ -191,8 +223,8 @@ export function StationProvider({ children, pollMs = POLL_MS }: { children: Reac
   const hasControl = !!token && state?.robot.owner?.client_id === clientId;
 
   const value = useMemo<StationCtx>(
-    () => ({ state, config, backendOk, hasControl, notice, setNotice, refreshConfig, refresh, claim, run, moveCartesian, moveJoint, moveOrientation, moveGripper, stop, waitForIdle }),
-    [state, config, backendOk, hasControl, notice, setNotice, refreshConfig, refresh, claim, run, moveCartesian, moveJoint, moveOrientation, moveGripper, stop, waitForIdle],
+    () => ({ state, config, backendOk, hasControl, notice, setNotice, refreshConfig, refresh, claim, run, moveCartesian, moveJoint, moveOrientation, moveGripper, stop, startSimulation, waitForIdle }),
+    [state, config, backendOk, hasControl, notice, setNotice, refreshConfig, refresh, claim, run, moveCartesian, moveJoint, moveOrientation, moveGripper, stop, startSimulation, waitForIdle],
   );
   return <StationContext.Provider value={value}>{children}</StationContext.Provider>;
 }

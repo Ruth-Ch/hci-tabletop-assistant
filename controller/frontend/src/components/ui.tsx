@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { ControlMethod } from "../services/types";
+import { GLOBAL_REASONS } from "./Banners";
 
 // ------------------------------------------------------------------ Dialog
 export function Dialog({ title, onClose, children, footer, wide, describedBy }: {
@@ -73,6 +74,7 @@ export interface MoveButtonProps {
   onStep: (method: ControlMethod) => Promise<boolean>;
   waitForIdle: () => Promise<boolean>;
   children?: ReactNode;
+  iconOnly?: boolean;
 }
 
 /**
@@ -81,7 +83,7 @@ export interface MoveButtonProps {
  * previous one has finished, and repetition ends on release, pointer leave,
  * window blur, tab switch or any error.
  */
-export function MoveButton({ label, hint, icon, shortcut, className = "", blockedReason, repeat, onStep, waitForIdle, children }: MoveButtonProps) {
+export function MoveButton({ label, hint, icon, shortcut, className = "", blockedReason, repeat, onStep, waitForIdle, children, iconOnly }: MoveButtonProps) {
   const [flash, setFlash] = useState<"" | "sent" | "fail">("");
   const [holding, setHolding] = useState(false);
   const holdRef = useRef(false);
@@ -153,8 +155,8 @@ export function MoveButton({ label, hint, icon, shortcut, className = "", blocke
       }}
     >
       {icon && <span className="move-btn-icon" aria-hidden>{icon}</span>}
-      <span className="move-btn-label">{children ?? label}</span>
-      {shortcut && <kbd className="move-btn-kbd" aria-hidden>{shortcut}</kbd>}
+      {!iconOnly && <span className="move-btn-label">{children ?? label}</span>}
+      {shortcut && !iconOnly && <kbd className="move-btn-kbd" aria-hidden>{shortcut}</kbd>}
       <span id={descId} className="sr-only">
         {blocked ? `Unavailable: ${blockedReason}` : hint}
       </span>
@@ -225,11 +227,8 @@ export function Panel({ title, icon, accent, actions, children, className = "", 
   );
 }
 
+/** Panel-specific reason a control is unavailable. Global reasons are shown once in the gate strip. */
 export function Blocked({ reason }: { reason: string | null | undefined }) {
-  if (!reason) return null;
-  return (
-    <p className="blocked-note">
-      <span aria-hidden>⦸</span> {reason}
-    </p>
-  );
+  if (!reason || GLOBAL_REASONS.has(reason)) return null;
+  return <p className="blocked-note">{reason}</p>;
 }

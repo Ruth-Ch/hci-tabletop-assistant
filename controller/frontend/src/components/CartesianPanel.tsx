@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { ArrowBigDown, ArrowBigLeft, ArrowBigRight, ArrowBigUp, ChevronsDown, ChevronsUp, Move, UserRound } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsDown, ChevronsUp, Move, UserRound } from "lucide-react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";
 import { fmtNum } from "../services/format";
@@ -34,17 +34,18 @@ export function useStepChoice(kind: "cart" | "joint") {
 export function StepPicker({ kind, unit }: { kind: "cart" | "joint"; unit: string }) {
   const s = useStepChoice(kind);
   return (
-    <div className="step-picker">
+    <div className="stepbar">
       <Segmented label="Positioning mode" value={s.mode} onChange={s.setMode} size="sm"
         options={[{ value: "fine", label: "Fine", title: "Fine positioning (key 1)" }, { value: "normal", label: "Normal", title: "Normal positioning (key 2)" }]} />
-      <div className="chips" role="radiogroup" aria-label={`Step size (${unit})`}>
+      <div className="segmented seg-sm" role="radiogroup" aria-label={`Step size in ${unit === "°" ? "degrees" : "millimetres"}`}>
         {s.options.map((v, i) => {
           const tooBig = v > s.max;
+          const on = s.step === v && !tooBig;
           return (
-            <button key={v} type="button" role="radio" aria-checked={s.step === v && !tooBig} className={`chip ${s.step === v ? "on" : ""}`}
+            <button key={v} type="button" role="radio" aria-checked={on} className={on ? "on" : ""} tabIndex={on ? 0 : -1}
               aria-disabled={tooBig || undefined} title={tooBig ? "Larger steps are disabled during commissioning" : undefined}
               onClick={() => !tooBig && s.setIndex(i)}>
-              {v} {unit}
+              {v}<span className="unit">{unit}</span>
             </button>
           );
         })}
@@ -53,13 +54,13 @@ export function StepPicker({ kind, unit }: { kind: "cart" | "joint"; unit: strin
   );
 }
 
-const DIRS: Record<Direction, { label: string; name: string; hint: string; key: string; icon: ReactElement }> = {
-  forward: { name: "Move forward", label: "Forward", hint: "Away from you", key: "↑", icon: <ArrowBigUp size={30} /> },
-  backward: { name: "Move back", label: "Back", hint: "Toward you", key: "↓", icon: <ArrowBigDown size={30} /> },
-  left: { name: "Move left", label: "Left", hint: "To your left", key: "←", icon: <ArrowBigLeft size={30} /> },
-  right: { name: "Move right", label: "Right", hint: "To your right", key: "→", icon: <ArrowBigRight size={30} /> },
-  up: { name: "Raise gripper", label: "Raise", hint: "Lift the gripper", key: "R", icon: <ChevronsUp size={30} /> },
-  down: { name: "Lower gripper", label: "Lower", hint: "Lower the gripper toward the table", key: "F", icon: <ChevronsDown size={30} /> },
+const DIRS: Record<Direction, { name: string; label: string; hint: string; key: string; icon: ReactElement }> = {
+  forward: { name: "Move forward", label: "Forward", hint: "Away from you", key: "↑", icon: <ArrowUp size={22} strokeWidth={2.2} /> },
+  backward: { name: "Move back", label: "Back", hint: "Toward you", key: "↓", icon: <ArrowDown size={22} strokeWidth={2.2} /> },
+  left: { name: "Move left", label: "Left", hint: "To your left", key: "←", icon: <ArrowLeft size={22} strokeWidth={2.2} /> },
+  right: { name: "Move right", label: "Right", hint: "To your right", key: "→", icon: <ArrowRight size={22} strokeWidth={2.2} /> },
+  up: { name: "Raise gripper", label: "Raise", hint: "Lift the gripper", key: "R", icon: <ChevronsUp size={22} strokeWidth={2.2} /> },
+  down: { name: "Lower gripper", label: "Lower", hint: "Lower the gripper toward the table", key: "F", icon: <ChevronsDown size={22} strokeWidth={2.2} /> },
 };
 
 export function CartesianPanel() {
@@ -85,67 +86,54 @@ export function CartesianPanel() {
       waitForIdle={waitForIdle}
       onStep={(m) => moveCartesian(d, step, m)}
     >
-      <span className="dir-name">{DIRS[d].label}</span>
-      <span className="dir-hint">{DIRS[d].hint}</span>
+      {DIRS[d].label}
     </MoveButton>
   );
 
+  const axis = (name: string, v: number | undefined, rq: number | undefined) => (
+    <div className="stat">
+      <dt>{name}</dt>
+      <dd>
+        <span className="stat-val">{fmtNum(v)}</span>
+        <span className="stat-req" title="Last requested">{rq === undefined ? "—" : `→ ${fmtNum(rq)}`}</span>
+      </dd>
+    </div>
+  );
+
   return (
-    <Panel title="Move the gripper" icon={<Move size={18} />} accent="move" className="cartesian">
-      <p className="panel-lede">Directions are from <strong>your</strong> seat{r?.mode === "hardware" && r.capabilities.restricted ? " (verify each one during commissioning)" : ""}.</p>
+    <Panel title="Move" icon={<Move size={16} />} className="cartesian"
+      actions={<span className="panel-meta">relative to you</span>}>
       <StepPicker kind="cart" unit="mm" />
 
       <div className="cart-grid">
         <div className="dpad" role="group" aria-label="Move across the table">
-          <span className="dpad-cell" />
+          <span />
           {btn("forward")}
-          <span className="dpad-cell" />
+          <span />
           {btn("left")}
-          <div className="dpad-center" aria-hidden>
-            <UserRound size={18} />
-            <span>you</span>
+          <div className="dpad-center" aria-hidden title="Your position">
+            <UserRound size={16} />
           </div>
           {btn("right")}
-          <span className="dpad-cell" />
+          <span />
           {btn("backward")}
-          <span className="dpad-cell" />
+          <span />
         </div>
         <div className="vstack" role="group" aria-label="Raise or lower the gripper">
           {btn("up", "vert")}
-          <div className="vstack-z" aria-hidden>
-            <span>Z</span>
-            <strong>{fmtNum(t?.z, 0)}</strong>
-          </div>
           {btn("down", "vert")}
         </div>
       </div>
       <Blocked reason={reason} />
 
-      <table className="readout" aria-label="Gripper position in millimetres">
-        <thead>
-          <tr>
-            <th scope="col"><span className="sr-only">Value</span></th>
-            <th scope="col">X</th>
-            <th scope="col">Y</th>
-            <th scope="col">Z</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">{t ? (t.source === "simulated" ? "Simulated" : "Measured") : "Measured"}{t && !t.fresh ? " (stale)" : ""}</th>
-            <td>{fmtNum(t?.x)}</td>
-            <td>{fmtNum(t?.y)}</td>
-            <td>{fmtNum(t?.z)}</td>
-          </tr>
-          <tr className="requested">
-            <th scope="row">Requested</th>
-            <td>{fmtNum(req?.x)}</td>
-            <td>{fmtNum(req?.y)}</td>
-            <td>{fmtNum(req?.z)}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p className="fine-print">Robot frame: +X forward from the base, +Y to the arm's left, Z = 0 at shoulder height (not the table).</p>
+      <dl className="stats" aria-label={`Gripper position in millimetres, ${t?.source === "simulated" ? "simulated" : "measured"}`}>
+        {axis("X", t?.x, req?.x)}
+        {axis("Y", t?.y, req?.y)}
+        {axis("Z", t?.z, req?.z)}
+      </dl>
+      <p className="fine-print">
+        {t ? (t.source === "simulated" ? "Simulated" : "Measured") : "No feedback"}{t && !t.fresh ? " · stale" : ""} · mm · +X forward from base, +Y arm's left, Z 0 = shoulder height
+      </p>
     </Panel>
   );
 }

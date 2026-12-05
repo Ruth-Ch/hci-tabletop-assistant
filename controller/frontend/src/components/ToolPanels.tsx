@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { ChevronsLeftRight, Grip, Hand, Minus, Plus, RotateCcw, RotateCw, ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from "lucide-react";
+import { ChevronsLeftRight, Grip, Hand, Minus, Plus, RotateCw, SlidersHorizontal } from "lucide-react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";
 import { DEG, fmtAngle } from "../services/format";
@@ -27,68 +27,71 @@ export function GripperPanel() {
   const value = state?.robot.telemetry?.joints.gripper;
   const pct = g && value !== undefined ? Math.round(((value - g.open_rad) / (g.closed_rad - g.open_rad)) * 100) : null;
   const gripPct = g ? ((g.grip_rad - g.open_rad) / (g.closed_rad - g.open_rad)) * 100 : 0;
-  const fullReason = reason ?? (restricted ? "Verify gripper values first; use the small steps" : null);
+  const fullReason = reason ?? (restricted ? "Full open/grip unlock after the gripper values are verified; use small steps" : null);
 
   return (
-    <Panel title="Gripper" icon={<Hand size={18} />} accent="grip" className="gripper">
+    <Panel title="Gripper" icon={<Hand size={16} />} className="gripper"
+      actions={<span className="panel-meta mono">{pct === null ? "—" : `${Math.max(0, Math.min(100, pct))}% closed`}</span>}>
       <div className="grip-main">
-        <MoveButton className="tool-btn grip-open" label="Open gripper" hint="Open the jaws fully" icon={<ChevronsLeftRight size={24} />} shortcut="O"
+        <MoveButton className="tool-btn" label="Open gripper" hint="Open the jaws fully" icon={<ChevronsLeftRight size={20} />} shortcut="O"
           blockedReason={fullReason} repeat={false} waitForIdle={waitForIdle} onStep={(m) => moveGripper("open", null, m)}>
           Open
         </MoveButton>
-        <MoveButton className="tool-btn grip-close" label="Close to grip position" hint={`Close to the configured grip value (${g?.grip_rad ?? "?"} rad), not fully`} icon={<Grip size={24} />} shortcut="G"
+        <MoveButton className="tool-btn" label="Close to grip position" hint={`Close to the configured grip value (${g?.grip_rad ?? "?"} rad), not fully`} icon={<Grip size={20} />} shortcut="G"
           blockedReason={fullReason} repeat={false} waitForIdle={waitForIdle} onStep={(m) => moveGripper("grip", null, m)}>
           Grip
         </MoveButton>
       </div>
-      <div className="grip-steps">
-        <MoveButton className="step-btn" label={`Open a little (${step}°)`} icon={<Minus size={18} />} shortcut="["
-          blockedReason={reason} repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveGripper("open_step", step, m)}>
-          Open {step}°
-        </MoveButton>
-        <MoveButton className="step-btn" label={`Close a little (${step}°)`} icon={<Plus size={18} />} shortcut="]"
-          blockedReason={reason} repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveGripper("close_step", step, m)}>
-          Close {step}°
-        </MoveButton>
-        <Segmented label="Gripper step" size="sm" value={fine ? "fine" : "normal"} onChange={(v) => setFine(v === "fine")}
-          options={[{ value: "fine", label: "Fine" }, { value: "normal", label: "Normal" }]} />
-      </div>
+
       <div className="gauge" role="meter" aria-label="Gripper position" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}
         aria-valuetext={pct === null ? "unknown" : `${pct} percent closed, ${fmtAngle(value, "rad")}`}>
         <div className="gauge-track">
           <div className="gauge-fill" style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }} />
-          <div className="gauge-mark" style={{ left: `${gripPct}%` }} title="Configured grip position" />
+          <div className="gauge-mark" style={{ left: `${gripPct}%` }} title="Grip position" />
         </div>
         <div className="gauge-labels">
           <span>Open</span>
-          <strong>{pct === null ? "—" : `${pct}% closed`} · {fmtAngle(value, prefs.angleUnit)}</strong>
+          <span className="mono">{fmtAngle(value, prefs.angleUnit)}</span>
           <span>Closed</span>
         </div>
       </div>
-      <p className="fine-print">Position only — jaw opening width is not calibrated. "Grip" stops at {g?.grip_rad ?? "?"} rad{g && !g.verified ? " (provisional)" : ""}, short of fully closed.</p>
-      <Blocked reason={reason} />
+
+      <div className="row-between">
+        <div className="btn-pair">
+          <MoveButton className="step-btn" label={`Open a little (${step}°)`} icon={<Minus size={16} />} shortcut="["
+            blockedReason={reason} repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveGripper("open_step", step, m)}>
+            {step}°
+          </MoveButton>
+          <MoveButton className="step-btn" label={`Close a little (${step}°)`} icon={<Plus size={16} />} shortcut="]"
+            blockedReason={reason} repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveGripper("close_step", step, m)}>
+            {step}°
+          </MoveButton>
+        </div>
+        <Segmented label="Gripper step" size="sm" value={fine ? "fine" : "normal"} onChange={(v) => setFine(v === "fine")}
+          options={[{ value: "fine", label: "Fine" }, { value: "normal", label: "Normal" }]} />
+      </div>
+      <Blocked reason={restricted && !reason ? fullReason : reason} />
+      <p className="fine-print">Shows position, not jaw width. Grip stops at {g?.grip_rad ?? "?"} rad{g && !g.verified ? " (provisional)" : ""}, short of fully closed.</p>
     </Panel>
   );
 }
 
 // ------------------------------------------------------------------ Wrist
-function TiltIcon({ down }: { down: boolean }) {
+function TiltGlyph({ down }: { down: boolean }) {
   return (
-    <svg viewBox="0 0 48 32" width="44" height="30" aria-hidden className="mini-illus">
-      <rect x="2" y="12" width="20" height="8" rx="3" />
-      <circle cx="24" cy="16" r="4" />
-      <g transform={`rotate(${down ? 35 : -35} 24 16)`}>
-        <rect x="26" y="13" width="18" height="6" rx="2" className="accent" />
-      </g>
+    <svg viewBox="0 0 40 24" width="34" height="20" aria-hidden className="glyph">
+      <line x1="3" y1="12" x2="17" y2="12" className="g-base" />
+      <circle cx="19" cy="12" r="2.6" className="g-joint" />
+      <line x1="19" y1="12" x2={down ? 34 : 34} y2={down ? 20 : 4} className="g-tool" />
     </svg>
   );
 }
-function RollIcon({ cw }: { cw: boolean }) {
+function RollGlyph({ cw }: { cw: boolean }) {
   return (
-    <svg viewBox="0 0 48 32" width="44" height="30" aria-hidden className="mini-illus">
-      <ellipse cx="24" cy="16" rx="9" ry="12" />
-      <path d={cw ? "M12 8 A14 14 0 0 1 36 8" : "M36 8 A14 14 0 0 0 12 8"} className="accent-stroke" fill="none" />
-      <path d={cw ? "M36 8 l-5 -2 m5 2 l-1 5" : "M12 8 l5 -2 m-5 2 l1 5"} className="accent-stroke" fill="none" />
+    <svg viewBox="0 0 40 24" width="34" height="20" aria-hidden className="glyph">
+      <circle cx="20" cy="12" r="3" className="g-joint" />
+      <path d={cw ? "M9 12a11 9 0 0 1 22 0" : "M31 12a11 9 0 0 0 -22 0"} className="g-tool" fill="none" />
+      <path d={cw ? "M31 12l-3.5-3M31 12l2.2-3.8" : "M9 12l3.5-3M9 12l-2.2-3.8"} className="g-tool" fill="none" />
     </svg>
   );
 }
@@ -100,44 +103,46 @@ export function WristPanel() {
   const { step } = useStepChoice("joint");
   const j = state?.robot.telemetry?.joints;
   const mk = (action: string, label: string, hint: string, key: string, icon: ReactElement) => (
-    <MoveButton className="tool-btn wrist-btn" label={`${label} ${step}°`} hint={hint} icon={icon} shortcut={key} blockedReason={reason}
+    <MoveButton className="tool-btn" label={`${label} ${step}°`} hint={hint} icon={icon} shortcut={key} blockedReason={reason}
       repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveOrientation(action, step, m)}>
       {label}
     </MoveButton>
   );
   return (
-    <Panel title="Wrist" icon={<RotateCw size={18} />} accent="wrist" className="wrist">
-      <div className="wrist-groups">
-        <div role="group" aria-labelledby="tilt-h" className="wrist-group">
-          <h3 id="tilt-h">Tilt <span className="muted">— nods the gripper (pitch)</span></h3>
-          <div className="wrist-row">
-            {mk("tilt_up", "Tilt up", "Point the gripper higher", "T", <span className="icon-pair"><ArrowUpFromLine size={18} /><TiltIcon down={false} /></span>)}
-            {mk("tilt_down", "Tilt down", "Point the gripper toward the table", "B", <span className="icon-pair"><ArrowDownToLine size={18} /><TiltIcon down /></span>)}
-          </div>
-          <p className="joint-now">Now {fmtAngle(j?.wrist, prefs.angleUnit)}</p>
+    <Panel title="Wrist" icon={<RotateCw size={16} />} className="wrist" actions={<span className="panel-meta mono">{step}° steps</span>}>
+      <div className="wrist-group" role="group" aria-labelledby="tilt-h">
+        <div className="group-head">
+          <h3 id="tilt-h">Tilt</h3>
+          <span className="muted">nods the gripper · <span className="mono">{fmtAngle(j?.wrist, prefs.angleUnit)}</span></span>
         </div>
-        <div role="group" aria-labelledby="roll-h" className="wrist-group">
-          <h3 id="roll-h">Rotate <span className="muted">— spins the gripper (roll)</span></h3>
-          <div className="wrist-row">
-            {mk("rotate_ccw", "Counter‑clockwise", "Spin the gripper counter-clockwise", "Q", <span className="icon-pair"><RotateCcw size={18} /><RollIcon cw={false} /></span>)}
-            {mk("rotate_cw", "Clockwise", "Spin the gripper clockwise", "E", <span className="icon-pair"><RotateCw size={18} /><RollIcon cw /></span>)}
-          </div>
-          <p className="joint-now">Now {fmtAngle(j?.roll, prefs.angleUnit)}</p>
+        <div className="btn-grid-2">
+          {mk("tilt_up", "Tilt up", "Point the gripper higher", "T", <TiltGlyph down={false} />)}
+          {mk("tilt_down", "Tilt down", "Point the gripper toward the table", "B", <TiltGlyph down />)}
         </div>
       </div>
-      <p className="fine-print">Step {step}° (shared with joint controls). Directions are provisional until verified on the arm.</p>
+      <div className="wrist-group" role="group" aria-labelledby="roll-h">
+        <div className="group-head">
+          <h3 id="roll-h">Rotate</h3>
+          <span className="muted">spins the gripper · <span className="mono">{fmtAngle(j?.roll, prefs.angleUnit)}</span></span>
+        </div>
+        <div className="btn-grid-2">
+          {mk("rotate_ccw", "Counter‑clockwise", "Spin the gripper counter-clockwise", "Q", <RollGlyph cw={false} />)}
+          {mk("rotate_cw", "Clockwise", "Spin the gripper clockwise", "E", <RollGlyph cw />)}
+        </div>
+      </div>
       <Blocked reason={reason} />
+      <p className="fine-print">Step size is shared with the joint controls. Directions are provisional until verified on the arm.</p>
     </Panel>
   );
 }
 
 // ----------------------------------------------------------------- Joints
 const JOINT_INFO: { key: Exclude<JointKey, "gripper">; name: string; what: string; plus: string; minus: string }[] = [
-  { key: "base", name: "Base", what: "Turns the whole arm around its vertical axis.", plus: "+ (toward arm's left)", minus: "− (toward arm's right)" },
-  { key: "shoulder", name: "Shoulder", what: "Leans the upper arm forward/down or back/up.", plus: "+ (lean forward)", minus: "− (lean back)" },
-  { key: "elbow", name: "Elbow", what: "Bends the forearm down or up.", plus: "+ (bend down)", minus: "− (bend up)" },
-  { key: "wrist", name: "Wrist tilt", what: "Nods the gripper up or down.", plus: "+ (tilt down)", minus: "− (tilt up)" },
-  { key: "roll", name: "Wrist rotation", what: "Spins the gripper around its own axis.", plus: "+", minus: "−" },
+  { key: "base", name: "Base", what: "Turns the whole arm", plus: "+ (toward arm's left)", minus: "− (toward arm's right)" },
+  { key: "shoulder", name: "Shoulder", what: "Leans the upper arm", plus: "+ (lean forward)", minus: "− (lean back)" },
+  { key: "elbow", name: "Elbow", what: "Bends the forearm", plus: "+ (bend down)", minus: "− (bend up)" },
+  { key: "wrist", name: "Wrist tilt", what: "Nods the gripper", plus: "+ (tilt down)", minus: "− (tilt up)" },
+  { key: "roll", name: "Wrist rotation", what: "Spins the gripper", plus: "+", minus: "−" },
 ];
 
 export function JointWorkspace() {
@@ -148,18 +153,19 @@ export function JointWorkspace() {
   const j = state?.robot.telemetry?.joints;
   const lim = config?.joint_limits;
   return (
-    <details className="panel joints" data-accent="joint">
+    <details className="panel joints">
       <summary className="panel-head">
         <h2>
-          <span className="panel-icon" aria-hidden><SlidersHorizontal size={18} /></span>
-          Individual joints <span className="muted">(advanced)</span>
+          <span className="panel-icon" aria-hidden><SlidersHorizontal size={16} /></span>
+          Individual joints
         </h2>
+        <span className="panel-meta">advanced</span>
       </summary>
       <div className="panel-body">
-        <div className="joints-toolbar">
+        <div className="row-between">
           <StepPicker kind="joint" unit="°" />
           <Segmented label="Angle unit" size="sm" value={prefs.angleUnit} onChange={(v) => set("angleUnit", v)}
-            options={[{ value: "deg", label: "Degrees" }, { value: "rad", label: "Radians" }]} />
+            options={[{ value: "deg", label: "deg" }, { value: "rad", label: "rad" }]} />
         </div>
         <ul className="joint-list">
           {JOINT_INFO.map((info) => {
@@ -173,31 +179,26 @@ export function JointWorkspace() {
                   <p>{info.what}</p>
                 </div>
                 <div className="joint-value">
-                  <strong>{fmtAngle(v, prefs.angleUnit)}</strong>
+                  <span className="mono">{fmtAngle(v, prefs.angleUnit)}</span>
                   <div className="limit-bar" aria-hidden>
                     {pos !== null && <span style={{ left: `${Math.max(0, Math.min(100, pos))}%` }} />}
                   </div>
-                  <small>
-                    {prefs.angleUnit === "deg" ? `${(lo * DEG).toFixed(0)}° … ${(hi * DEG).toFixed(0)}°` : `${lo.toFixed(2)} … ${hi.toFixed(2)} rad`}
-                    {lim && !lim.verified ? " · unverified" : ""}
+                  <small className="mono">
+                    {prefs.angleUnit === "deg" ? `${(lo * DEG).toFixed(0)}° … ${(hi * DEG).toFixed(0)}°` : `${lo.toFixed(2)} … ${hi.toFixed(2)}`}
                   </small>
                 </div>
-                <div className="joint-btns">
-                  <MoveButton className="step-btn" label={`${info.name} ${info.minus} ${step} degrees`} icon={<Minus size={18} />} blockedReason={reason}
-                    repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveJoint(info.key, -1, step, m)}>
-                    {step}°
-                  </MoveButton>
-                  <MoveButton className="step-btn" label={`${info.name} ${info.plus} ${step} degrees`} icon={<Plus size={18} />} blockedReason={reason}
-                    repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveJoint(info.key, 1, step, m)}>
-                    {step}°
-                  </MoveButton>
+                <div className="btn-pair">
+                  <MoveButton iconOnly className="step-btn icon-only" label={`${info.name} ${info.minus} ${step} degrees`} icon={<Minus size={16} />} blockedReason={reason}
+                    repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveJoint(info.key, -1, step, m)} />
+                  <MoveButton iconOnly className="step-btn icon-only" label={`${info.name} ${info.plus} ${step} degrees`} icon={<Plus size={16} />} blockedReason={reason}
+                    repeat={prefs.repeatWhileHeld} waitForIdle={waitForIdle} onStep={(m) => moveJoint(info.key, 1, step, m)} />
                 </div>
               </li>
             );
           })}
         </ul>
-        <p className="fine-print">The gripper is controlled in its own panel. Limits come from Settings; joints stop at the limit instead of passing it.</p>
         <Blocked reason={reason} />
+        <p className="fine-print">Limits from Settings{lim && !lim.verified ? " (not yet verified on the arm)" : ""}. Joints stop at a limit instead of passing it. The gripper has its own panel.</p>
       </div>
     </details>
   );

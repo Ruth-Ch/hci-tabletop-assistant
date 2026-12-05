@@ -5,7 +5,7 @@ our HCI practicum's Wizard‑of‑Oz studies. It replaces the manufacturer's
 `192.168.4.1` page with operator‑relative, step‑by‑step controls, live
 feedback, a camera view, saved positions and research‑session logging.
 
-> **Status:** software‑tested with a simulated arm (179 automated tests).
+> **Status:** software‑tested with a simulated arm and a simulated serial device (183 automated tests).
 > before any hardware use.
 
 | Document | Contents |
@@ -118,7 +118,16 @@ Wi‑Fi (HTTP, default `192.168.4.1`) is supported, but its feedback is treated 
 unverified, so control cannot be enabled over Wi‑Fi until you have compared it
 with USB feedback and ticked "HTTP feedback verified" in Settings.
 
-**Simulation** needs no hardware and is clearly marked with a striped banner.
+**Simulation** needs no hardware: click **Start simulation** in the strip under
+the header (or choose Simulation in the connection dialog). One click takes
+control of this browser tab, connects the virtual arm and enables it, so the
+arrows and keys move it straight away. Use **Follow gripper** above the arm view
+to zoom in; the blue dots show the path the gripper has taken. Simulation is
+marked by the purple line at the top of the window and "SIMULATED" labels.
+
+Only one browser tab can control the arm at a time. If you see "Another console
+holds control", another tab or window has the page open: close it, or press
+**Take over**.
 
 ## Using the controller
 
@@ -169,9 +178,9 @@ controller/
 
 ```bash
 cd controller
-python -m pytest            # 155 backend tests (+28 skipped unreachable IK grid points)
+python -m pytest            # 157 backend tests incl. a serial end-to-end test over a pseudo-terminal (+28 skipped IK grid points)
 cd frontend
-npm test                    # 24 frontend tests
+npm test                    # 26 frontend tests
 npm run typecheck
 ```
 
