@@ -190,6 +190,9 @@ class CameraManager:
             path = cfg["model_path"]
             if not os.path.isabs(path):
                 path = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", path))
+            if not os.path.exists(path):
+                # Let Ultralytics fetch a known model by name (needs internet once).
+                path = os.path.basename(path)
             self.detector = Detector(path, cfg["detect_conf"])
         if self._det_thread and self._det_thread.is_alive():
             return
