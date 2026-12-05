@@ -234,3 +234,16 @@ describe("camera", () => {
   });
 });
 
+describe("simulation", () => {
+  it("Start simulation takes control, connects the simulator and enables it in one click", async () => {
+    const server = installFakeServer(makeState({ owner: "another-tab" }));
+    renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Start simulation" }));
+    await waitFor(() => expect(server.calls.some((c) => c.path === "/api/control/enable")).toBe(true));
+    const order = server.calls.filter((c) => c.method === "POST").map((c) => c.path);
+    expect(order.indexOf("/api/control/claim")).toBeLessThan(order.indexOf("/api/connect"));
+    expect(server.calls.find((c) => c.path === "/api/control/claim")?.body).toMatchObject({ takeover: true });
+    expect(server.calls.find((c) => c.path === "/api/connect")?.body).toEqual({ kind: "simulation" });
+  });
+});
+

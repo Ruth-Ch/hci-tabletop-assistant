@@ -8,7 +8,7 @@ import { Dialog } from "./ui";
 
 // -------------------------------------------------------------- Connection
 export function ConnectionDialog({ onClose }: { onClose: () => void }) {
-  const { state, config, run } = useStation();
+  const { state, config, run, startSimulation } = useStation();
   const r = state?.robot;
   const connected = r?.connection.status === "connected";
   const [kind, setKind] = useState<"simulation" | "serial" | "http">("simulation");
@@ -28,6 +28,12 @@ export function ConnectionDialog({ onClose }: { onClose: () => void }) {
 
   const connect = async () => {
     setBusy(true);
+    if (kind === "simulation") {
+      const ok = await startSimulation();
+      setBusy(false);
+      if (ok) onClose();
+      return;
+    }
     const ok = await run(`Connected (${kind})`, () => api.post("/api/connect", { kind, port, host }));
     setBusy(false);
     if (ok) onClose();
@@ -58,7 +64,7 @@ export function ConnectionDialog({ onClose }: { onClose: () => void }) {
           <fieldset className="choice-cards">
             <legend>How should this console reach the arm?</legend>
             {([
-              ["simulation", <FlaskConical key="i" size={22} />, "Simulation", "No hardware. For practice, demos and development."],
+              ["simulation", <FlaskConical key="i" size={22} />, "Simulation", "No hardware. A virtual arm you can move straight away — for practice, demos and development."],
               ["serial", <Cable key="i" size={22} />, "USB serial (recommended)", "Reliable position feedback, 115200 baud."],
               ["http", <Wifi key="i" size={22} />, "Wi‑Fi (HTTP)", "Join the arm's RoArm‑M3 network. Feedback over Wi‑Fi is unverified, so movement stays disabled until it has been checked against USB."],
             ] as const).map(([k, icon, title, text]) => (

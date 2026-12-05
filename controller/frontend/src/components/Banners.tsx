@@ -26,7 +26,7 @@ function Strip({ tone, icon, children, action }: { tone: "bad" | "warn" | "info"
 }
 
 export function Banners({ open }: { open: (d: DialogName) => void }) {
-  const { state, backendOk, hasControl, claim } = useStation();
+  const { state, backendOk, hasControl, claim, startSimulation } = useStation();
   const r = state?.robot;
   const out: ReactNode[] = [];
 
@@ -47,23 +47,30 @@ export function Banners({ open }: { open: (d: DialogName) => void }) {
   } else if (r && r.connection.status !== "connected") {
     out.push(
       <Strip key="gate" tone="info" icon={<PlugZap size={18} />}
-        action={<button type="button" className="btn btn-primary" onClick={() => open("connect")}>Connect…</button>}>
-        <strong>Not connected.</strong> Connect to the arm over USB, or start the simulation to practise.
+        action={<div className="btn-pair">
+          <button type="button" className="btn" onClick={() => open("connect")}>Connect to arm…</button>
+          <button type="button" className="btn btn-primary" onClick={() => startSimulation()}>Start simulation</button>
+        </div>}>
+        <strong>Not connected.</strong> Start the simulation to try the controls with a virtual arm, or connect the real arm over USB.
       </Strip>,
     );
   } else if (r && !r.control_enabled && (!r.owner || hasControl)) {
+    const sim = r.mode === "simulation";
     out.push(
       <Strip key="gate" tone="info" icon={<Info size={18} />}
-        action={<button type="button" className="btn btn-primary" onClick={() => open("enable")}>Enable control…</button>}>
-        <strong>Control is off.</strong> Connected and receiving feedback; the arm will not move until you enable control.
+        action={sim
+          ? <button type="button" className="btn btn-primary" onClick={() => startSimulation()}>Enable simulated control</button>
+          : <button type="button" className="btn btn-primary" onClick={() => open("enable")}>Enable control…</button>}>
+        <strong>Control is off.</strong> {sim ? "The virtual arm is ready; enable control to move it." : "Connected and receiving feedback; the arm will not move until you enable control."}
       </Strip>,
     );
   }
 
   if (backendOk && r?.owner && !hasControl) {
     out.push(
-      <Strip key="owner" tone="warn" icon={<Users size={18} />} action={<button type="button" className="btn" onClick={() => claim(true)}>Take over</button>}>
-        <strong>Another console holds control</strong> since {fmtTime(r.owner.since)}. This page can still press STOP.
+      <Strip key="owner" tone="warn" icon={<Users size={18} />}
+        action={<button type="button" className="btn btn-primary" onClick={() => (r.mode === "simulation" ? startSimulation() : claim(true))}>Take over</button>}>
+        <strong>Another console holds control</strong> since {fmtTime(r.owner.since)} — usually another browser tab or window with this page open. This page can still press STOP.
       </Strip>,
     );
   }
