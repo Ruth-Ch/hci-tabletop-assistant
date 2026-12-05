@@ -92,8 +92,10 @@ class SerialTransport(Transport):
             raise TransportError("Serial port is not open")
         try:
             with self._write_lock:
+                # write_timeout bounds this call. No flush(): tcdrain() has no
+                # timeout and would hang forever (holding the lock) if a USB
+                # adapter stalled.
                 ser.write((encoded + "\n").encode("utf-8"))
-                ser.flush()
         except Exception as exc:
             raise TransportError(f"Serial write failed: {exc}") from exc
         return None

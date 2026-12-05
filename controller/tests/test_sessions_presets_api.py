@@ -230,3 +230,16 @@ def test_frontend_is_served_and_unknown_api_is_json(client):
         assert client.get("/session/anything").status_code == 200   # SPA fallback
     r = client.get("/api/does-not-exist")
     assert r.status_code == 404 and r.get_json()["error"] == "not_found"
+
+
+def test_preset_with_gripper_just_past_limit_is_clamped_not_refused(client, robot, clock, app):
+    h = connect_sim(client, robot)
+    p = client.post("/api/presets", json={"name": "Init pose"}).get_json()
+    joints = dict(p["joints"], gripper=3.1416)          # as reported right after firmware INIT
+    store = app.extensions["presets"]
+    store._items[0]["joints"] = joints
+    client.post("/api/move/cartesian", json={"direction": "up", "step_mm": 10}, headers=h)
+    settle(robot, clock)
+    r = client.post(f"/api/presets/{p['id']}/go", json={"confirm": True}, headers=h)
+    assert r.status_code == 200, r.get_json()
+    assert robot.history[0]["label"].startswith("Go to")

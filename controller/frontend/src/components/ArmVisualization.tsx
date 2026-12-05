@@ -1,27 +1,43 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useStation } from "../hooks/useStation";
 import { fmtNum } from "../services/format";
 import type { PoseGeometry } from "../services/types";
+import { Segmented } from "./ui";
 
 // Two orthographic views computed from the firmware's own forward kinematics
 // (backend/kinematics.py). Measured, simulated and requested states are drawn
 // differently and always labelled — nothing fictional is shown as telemetry.
+// All drawing is in "screen" coordinates: side view (reach, −z), top view (−y, −x).
 
-const SIDE = { rMin: -160, rMax: 620, zMin: -260, zMax: 420 };
-const TOP = { yMin: -460, yMax: 460, xMin: -400, xMax: 560 };
+type VB = { x: number; y: number; w: number; h: number };
+type Pt = [number, number];
 
-function Grid({ x0, x1, y0, y1, step = 100, flipY = true }: { x0: number; x1: number; y0: number; y1: number; step?: number; flipY?: boolean }) {
+const SIDE_FULL: VB = { x: -160, y: -420, w: 780, h: 680 };
+const TOP_FULL: VB = { x: -460, y: -560, w: 920, h: 960 };
+const FOLLOW_W = 300;          // mm visible across in "follow gripper" mode
+const TRAIL_LEN = 80;
+
+const side = (p: PoseGeometry) => p.side.map(([r, z]) => [r, -z] as Pt);
+const top = (p: PoseGeometry) => p.top.map(([x, y]) => [-y, -x] as Pt);
+
+function followBox(full: VB, center: Pt): VB {
+  const w = FOLLOW_W;
+  const h = (full.h / full.w) * w;
+  return { x: center[0] - w / 2, y: center[1] - h / 2, w, h };
+}
+
+function Grid({ vb, step }: { vb: VB; step: number }) {
   const lines = [];
-  for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) {
-    lines.push(<line key={`v${v}`} x1={v} x2={v} y1={flipY ? -y1 : y0} y2={flipY ? -y0 : y1} className={v === 0 ? "axis" : "grid"} />);
+  for (let v = Math.ceil(vb.x / step) * step; v <= vb.x + vb.w; v += step) {
+    lines.push(<line key={`v${v}`} x1={v} x2={v} y1={vb.y} y2={vb.y + vb.h} className={v === 0 ? "axis" : "grid"} />);
   }
-  for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) {
-    const y = flipY ? -v : v;
-    lines.push(<line key={`h${v}`} x1={x0} x2={x1} y1={y} y2={y} className={v === 0 ? "axis" : "grid"} />);
+  for (let v = Math.ceil(vb.y / step) * step; v <= vb.y + vb.h; v += step) {
+    lines.push(<line key={`h${v}`} x1={vb.x} x2={vb.x + vb.w} y1={v} y2={v} className={v === 0 ? "axis" : "grid"} />);
   }
   return <g aria-hidden>{lines}</g>;
 }
 
-function Arm({ points, kind, gripper }: { points: [number, number][]; kind: "live" | "ghost" | "stale"; gripper?: number }) {
+function Arm({ points, kind, gripper, k }: { points: Pt[]; kind: "live" | "ghost" | "stale"; gripper?: number; k: number }) {
   if (points.length < 4) return null;
   const d = points.map(([a, b], i) => `${i ? "L" : "M"}${a},${b}`).join(" ");
   const [wx, wy] = points[2];
@@ -29,7 +45,8 @@ function Arm({ points, kind, gripper }: { points: [number, number][]; kind: "liv
   const ang = Math.atan2(ty - wy, tx - wx);
   // Jaw opening drawn from the configured open..closed span (illustrative, not a width).
   const open = gripper === undefined ? 0.5 : Math.max(0, Math.min(1, (3.13 - gripper) / (3.13 - 1.09)));
-  const jaw = 10 + open * 22;
+  const jaw = (10 + open * 22) * Math.max(k, 0.5);
+  const len = 26 * Math.max(k, 0.5);
   const nx = -Math.sin(ang);
   const ny = Math.cos(ang);
   return (
@@ -37,23 +54,53 @@ function Arm({ points, kind, gripper }: { points: [number, number][]; kind: "liv
       <path d={d} className="arm-link" />
       {kind !== "ghost" && (
         <g className="jaws">
-          <line x1={tx + nx * jaw} y1={ty + ny * jaw} x2={tx + nx * jaw + Math.cos(ang) * 26} y2={ty + ny * jaw + Math.sin(ang) * 26} />
-          <line x1={tx - nx * jaw} y1={ty - ny * jaw} x2={tx - nx * jaw + Math.cos(ang) * 26} y2={ty - ny * jaw + Math.sin(ang) * 26} />
+          <line x1={tx + nx * jaw} y1={ty + ny * jaw} x2={tx + nx * jaw + Math.cos(ang) * len} y2={ty + ny * jaw + Math.sin(ang) * len} />
+          <line x1={tx - nx * jaw} y1={ty - ny * jaw} x2={tx - nx * jaw + Math.cos(ang) * len} y2={ty - ny * jaw + Math.sin(ang) * len} />
         </g>
       )}
       {points.slice(0, 3).map(([a, b], i) => (
-        <circle key={i} cx={a} cy={b} r={i === 0 ? 13 : 10} className="arm-joint" />
+        <circle key={i} cx={a} cy={b} r={(i === 0 ? 13 : 10) * k} className="arm-joint" />
       ))}
-      <circle cx={tx} cy={ty} r={kind === "ghost" ? 9 : 7} className="arm-tip" />
+      <circle cx={tx} cy={ty} r={(kind === "ghost" ? 9 : 7) * k} className="arm-tip" />
     </g>
   );
 }
 
-const side = (p: PoseGeometry) => p.side.map(([r, z]) => [r, -z] as [number, number]);
-const top = (p: PoseGeometry) => p.top.map(([x, y]) => [-y, -x] as [number, number]);
+function Trail({ points, k }: { points: Pt[]; k: number }) {
+  if (points.length < 2) return null;
+  return (
+    <g className="trail" aria-hidden>
+      <polyline points={points.map((p) => p.join(",")).join(" ")} />
+      {points.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r={6 * k} style={{ opacity: 0.2 + (0.7 * i) / points.length }} />
+      ))}
+    </g>
+  );
+}
+
+/** Remembers where the gripper tip has been, so even small steps are visible. */
+function useTrail(pose: PoseGeometry | undefined, resetKey: string) {
+  const ref = useRef<{ side: Pt[]; top: Pt[] }>({ side: [], top: [] });
+  const [, force] = useState(0);
+  useEffect(() => {
+    ref.current = { side: [], top: [] };
+    force((n) => n + 1);
+  }, [resetKey]);
+  if (pose) {
+    const s = side(pose)[3];
+    const t = top(pose)[3];
+    const last = ref.current.side[ref.current.side.length - 1];
+    if (!last || Math.hypot(s[0] - last[0], s[1] - last[1]) + Math.hypot(t[0] - ref.current.top[ref.current.top.length - 1][0], t[1] - ref.current.top[ref.current.top.length - 1][1]) > 0.5) {
+      ref.current.side = [...ref.current.side, s].slice(-TRAIL_LEN);
+      ref.current.top = [...ref.current.top, t].slice(-TRAIL_LEN);
+    }
+  }
+  return ref.current;
+}
 
 export function ArmVisualization() {
   const { state, config } = useStation();
+  const [follow, setFollow] = useState<"whole" | "follow">("whole");
   const r = state?.robot;
   const t = r?.telemetry;
   const req = r?.requested;
@@ -64,13 +111,26 @@ export function ArmVisualization() {
   const statusClass = !t ? "none" : stale ? "stale" : t.source;
   const liveKind = stale ? "stale" : "live";
   const showGhost = req && r?.busy;
+  const trail = useTrail(t?.pose, `${r?.connection.kind}-${r?.connection.since}`);
   // Operator stands "behind" their facing direction; top-view screen coords are (-y, -x).
   const opX = Math.sin(facing) * 330;
   const opY = Math.cos(facing) * 330;
 
+  const zoom = follow === "follow" && t;
+  const sideVB = zoom ? followBox(SIDE_FULL, side(t.pose)[3]) : SIDE_FULL;
+  const topVB = zoom ? followBox(TOP_FULL, top(t.pose)[3]) : TOP_FULL;
+  const kS = sideVB.w / SIDE_FULL.w;
+  const kT = topVB.w / TOP_FULL.w;
+  const step = zoom ? 50 : 100;
+
   const desc = t
     ? `${status} arm position. Gripper tip at x ${fmtNum(t.x, 0)}, y ${fmtNum(t.y, 0)}, z ${fmtNum(t.z, 0)} millimetres.${showGhost ? ` Moving toward x ${fmtNum(req!.pose.x, 0)}, y ${fmtNum(req!.pose.y, 0)}, z ${fmtNum(req!.pose.z, 0)}.` : ""}`
     : "No position feedback; the arm is not drawn.";
+
+  const label = (vb: VB, fx: number, fy: number, text: string, cls: string, anchor: "start" | "end" = "start") => (
+    <text x={vb.x + vb.w * fx} y={vb.y + vb.h * fy} className={cls} textAnchor={anchor}>{text}</text>
+  );
+  const vbStr = (vb: VB) => `${vb.x} ${vb.y} ${vb.w} ${vb.h}`;
 
   return (
     <figure className="panel viz" aria-label="Arm visualization">
@@ -82,34 +142,39 @@ export function ArmVisualization() {
         {t?.age_s !== undefined && t?.age_s !== null && <span className="panel-meta mono">{fmtNum(t.age_s * 1000, 0)} ms</span>}
         <span className="viz-legend" aria-hidden>
           <span><i className="lg lg-live" />{t?.source === "simulated" ? "simulated" : "measured"}</span>
-          <span><i className="lg lg-ghost" />requested</span>
+          <span><i className="lg lg-ghost" />target</span>
+          <span><i className="lg lg-trail" />path</span>
           <span><i className="lg lg-ws" />limits{ws && !ws.verified ? " (unverified)" : ""}</span>
+        </span>
+        <span data-shortcuts="off">
+          <Segmented label="View zoom" size="sm" value={follow} onChange={setFollow}
+            options={[{ value: "whole", label: "Whole arm" }, { value: "follow", label: "Follow gripper" }]} />
         </span>
       </figcaption>
       <p className="sr-only" aria-live="off">{desc}</p>
-      <div className="viz-views">
-        <svg viewBox={`${SIDE.rMin} ${-SIDE.zMax} ${SIDE.rMax - SIDE.rMin} ${SIDE.zMax - SIDE.zMin}`} role="img" aria-label={`Side view. ${desc}`} preserveAspectRatio="xMidYMid meet">
-          <Grid x0={SIDE.rMin} x1={SIDE.rMax} y0={SIDE.zMin} y1={SIDE.zMax} />
-          <text x={SIDE.rMin + 12} y={-SIDE.zMax + 30} className="view-title">SIDE VIEW</text>
-          <text x={SIDE.rMax - 14} y={-6} className="axis-label" textAnchor="end">reach →</text>
-          <text x={8} y={-SIDE.zMax + 60} className="axis-label">↑ z</text>
+      <div className={`viz-views ${zoom ? "zoomed" : ""}`}>
+        <svg viewBox={vbStr(sideVB)} role="img" aria-label={`Side view. ${desc}`} preserveAspectRatio="xMidYMid meet" style={{ "--k": kS } as CSSProperties}>
+          <Grid vb={sideVB} step={step} />
+          {label(sideVB, 0.016, 0.06, zoom ? "SIDE VIEW · 50 mm grid" : "SIDE VIEW", "view-title")}
+          {label(sideVB, 0.985, 0.97, "reach →", "axis-label", "end")}
           {ws && (
             <g className={`ws ${ws.verified ? "" : "ws-unverified"}`}>
-              <line x1={SIDE.rMin} x2={SIDE.rMax} y1={-ws.z_min} y2={-ws.z_min} />
-              <text x={SIDE.rMax - 12} y={-ws.z_min - 8} textAnchor="end">lowest allowed z {ws.z_min}</text>
-              <line x1={SIDE.rMin} x2={SIDE.rMax} y1={-ws.z_max} y2={-ws.z_max} />
+              <line x1={sideVB.x} x2={sideVB.x + sideVB.w} y1={-ws.z_min} y2={-ws.z_min} />
+              <text x={sideVB.x + sideVB.w * 0.985} y={-ws.z_min - 8 * kS} textAnchor="end">lowest allowed z {ws.z_min}</text>
+              <line x1={sideVB.x} x2={sideVB.x + sideVB.w} y1={-ws.z_max} y2={-ws.z_max} />
             </g>
           )}
           <rect x={-34} y={0} width={68} height={126} className="base-column" rx={6} />
           <rect x={-70} y={120} width={140} height={14} className="base-foot" rx={3} />
-          {showGhost && <Arm points={side(req!.pose)} kind="ghost" />}
-          {t && <Arm points={side(t.pose)} kind={liveKind} gripper={t.joints.gripper} />}
+          <Trail points={trail.side} k={kS} />
+          {showGhost && <Arm points={side(req!.pose)} kind="ghost" k={kS} />}
+          {t && <Arm points={side(t.pose)} kind={liveKind} gripper={t.joints.gripper} k={kS} />}
         </svg>
-        <svg viewBox={`${TOP.yMin} ${-TOP.xMax} ${TOP.yMax - TOP.yMin} ${TOP.xMax - TOP.xMin}`} role="img" aria-label={`Top view. ${desc}`} preserveAspectRatio="xMidYMid meet">
-          <Grid x0={TOP.yMin} x1={TOP.yMax} y0={TOP.xMin} y1={TOP.xMax} />
-          <text x={TOP.yMin + 12} y={-TOP.xMax + 30} className="view-title">TOP VIEW</text>
-          <text x={6} y={-TOP.xMax + 60} className="axis-label">↑ +X forward</text>
-          <text x={TOP.yMin + 12} y={-10} className="axis-label">← +Y arm's left</text>
+        <svg viewBox={vbStr(topVB)} role="img" aria-label={`Top view. ${desc}`} preserveAspectRatio="xMidYMid meet" style={{ "--k": kT } as CSSProperties}>
+          <Grid vb={topVB} step={step} />
+          {label(topVB, 0.016, 0.055, zoom ? "TOP VIEW · 50 mm grid" : "TOP VIEW", "view-title")}
+          {!zoom && label(topVB, 0.51, 0.1, "↑ +X forward", "axis-label")}
+          {!zoom && label(topVB, 0.016, 0.57, "← +Y arm's left", "axis-label")}
           {ws && (
             <rect className={`ws ws-box ${ws.verified ? "" : "ws-unverified"}`} x={-ws.y_max} y={-ws.x_max} width={ws.y_max - ws.y_min} height={ws.x_max - ws.x_min} />
           )}
@@ -118,8 +183,9 @@ export function ArmVisualization() {
             <circle r={20} />
             <text y={44} textAnchor="middle">you</text>
           </g>
-          {showGhost && <Arm points={top(req!.pose)} kind="ghost" />}
-          {t && <Arm points={top(t.pose)} kind={liveKind} gripper={t.joints.gripper} />}
+          <Trail points={trail.top} k={kT} />
+          {showGhost && <Arm points={top(req!.pose)} kind="ghost" k={kT} />}
+          {t && <Arm points={top(t.pose)} kind={liveKind} gripper={t.joints.gripper} k={kT} />}
         </svg>
       </div>
     </figure>

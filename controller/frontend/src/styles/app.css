@@ -378,24 +378,29 @@ details.panel[open] > summary::after { transform: rotate(45deg); margin-bottom: 
 .viz-views svg { width: 100%; height: auto; max-height: 340px; display: block; }
 .viz-views svg + svg { border-left: 1px solid var(--hair); }
 @media (max-width: 700px) { .viz-views { grid-template-columns: 1fr; } .viz-views svg + svg { border-left: 0; border-top: 1px solid var(--hair); } }
-.viz .grid { stroke: var(--hair); stroke-width: 1.5; }
-.viz .axis { stroke: var(--border-strong); stroke-width: 1.5; }
-.viz .view-title { fill: var(--text-3); font: 600 22px var(--font); letter-spacing: 0.14em; }
-.viz .axis-label { fill: var(--text-3); font: 500 20px var(--font); }
-.viz .base-column, .viz .base-foot, .viz .base-top { fill: var(--control); stroke: var(--border-strong); stroke-width: 1.5; }
-.viz .ws line, .viz .ws-box { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 8 7; fill: none; opacity: 0.7; }
-.viz .ws text { fill: var(--warn); font: 500 19px var(--font); opacity: 0.85; }
-.viz .arm-link { fill: none; stroke: var(--arm); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
-.viz .arm-joint { fill: var(--arm-joint); stroke: var(--arm); stroke-width: 3.5; }
-.viz .arm-tip { fill: var(--accent); stroke: var(--arm-joint); stroke-width: 3; }
-.viz .jaws line { stroke: var(--arm); stroke-width: 6; stroke-linecap: round; }
-.viz .arm-ghost .arm-link { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 9 7; opacity: 0.8; }
-.viz .arm-ghost .arm-joint { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.7; }
-.viz .arm-ghost .arm-tip { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.viz svg { --k: 1; }
+.viz .grid { stroke: var(--hair); stroke-width: calc(1.5 * var(--k)); }
+.viz .axis { stroke: var(--border-strong); stroke-width: calc(1.5 * var(--k)); }
+.viz .view-title { fill: var(--text-3); font: 600 calc(22px * var(--k)) var(--font); letter-spacing: 0.14em; }
+.viz .axis-label { fill: var(--text-3); font: 500 calc(20px * var(--k)) var(--font); }
+.viz .base-column, .viz .base-foot, .viz .base-top { fill: var(--control); stroke: var(--border-strong); stroke-width: calc(1.5 * var(--k)); }
+.viz .ws line, .viz .ws-box { stroke: var(--warn); stroke-width: calc(2 * var(--k)); stroke-dasharray: calc(8 * var(--k)) calc(7 * var(--k)); fill: none; opacity: 0.7; }
+.viz .ws text { fill: var(--warn); font: 500 calc(19px * var(--k)) var(--font); opacity: 0.85; }
+.viz .arm-link { fill: none; stroke: var(--arm); stroke-width: calc(13 * var(--k)); stroke-linecap: round; stroke-linejoin: round; }
+.viz .arm-joint { fill: var(--arm-joint); stroke: var(--arm); stroke-width: calc(3.5 * var(--k)); }
+.viz .arm-tip { fill: var(--accent); stroke: var(--arm-joint); stroke-width: calc(3 * var(--k)); }
+.viz .jaws line { stroke: var(--arm); stroke-width: calc(6 * var(--k)); stroke-linecap: round; }
+.viz .arm-ghost .arm-link { stroke: var(--accent); stroke-width: calc(3 * var(--k)); stroke-dasharray: calc(9 * var(--k)) calc(7 * var(--k)); opacity: 0.8; }
+.viz .arm-ghost .arm-joint { fill: none; stroke: var(--accent); stroke-width: calc(2 * var(--k)); opacity: 0.7; }
+.viz .arm-ghost .arm-tip { fill: none; stroke: var(--accent); stroke-width: calc(2.5 * var(--k)); }
 .viz .arm-stale { opacity: 0.35; }
-.viz .operator circle { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
-.viz .operator text { fill: var(--accent); font: 600 22px var(--font); }
-:root:not([data-motion="on"]) .viz .arm path, :root:not([data-motion="on"]) .viz .arm circle { transition: d 0.2s linear, cx 0.2s linear, cy 0.2s linear; }
+.viz .trail polyline { fill: none; stroke: var(--accent); stroke-width: calc(4 * var(--k)); opacity: 0.45; stroke-linejoin: round; }
+.viz .trail circle { fill: var(--accent); }
+.viz .operator circle { fill: var(--accent-soft); stroke: var(--accent); stroke-width: calc(2 * var(--k)); }
+.viz .operator text { fill: var(--accent); font: 600 calc(22px * var(--k)) var(--font); }
+.lg-trail { background: var(--accent); opacity: 0.6; height: 2px; }
+:root:not([data-motion="on"]) .viz .arm path, :root:not([data-motion="on"]) .viz .arm circle { transition: d 0.12s linear, cx 0.12s linear, cy 0.12s linear; }
+.viz .panel-head { flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; }
 
 /* camera */
 .camera .panel-body { display: grid; gap: 10px; }

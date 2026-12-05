@@ -614,6 +614,11 @@ class RobotService:
         current = self._preflight(token, "presets")
         cfg = self.config.get()
         target = {k: float(joints[k]) for k in protocol.JOINT_KEYS}
+        # A position captured right after firmware INIT can report the gripper
+        # at ~3.14 rad, just past the measured closed limit. Pull it inside the
+        # gripper limits (a safe, less-closed value) rather than refuse the move.
+        g_lo, g_hi = cfg["joint_limits"]["gripper"]
+        target["gripper"] = min(g_hi, max(g_lo, target["gripper"]))
         safety.check_joint_limits(target, cfg["joint_limits"])
         pose = kinematics.forward(target)
         safety.check_workspace(pose.x, pose.y, pose.z, cfg["workspace"])
