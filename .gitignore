@@ -14,3 +14,10 @@ venv/
 
 # Mac
 .DS_Store
+
+# Controller runtime data (sessions, screenshots, settings) and builds
+controller/data/
+controller/frontend/node_modules/
+controller/frontend/dist/
+controller/frontend/coverage/
+.pytest_cache/
