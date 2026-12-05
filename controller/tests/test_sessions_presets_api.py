@@ -220,3 +220,13 @@ def test_detector_failure_does_not_affect_camera(app):
         del sys.modules["ultralytics"]
     assert det.status == "error"
     assert cam.status == "off"
+
+
+def test_frontend_is_served_and_unknown_api_is_json(client):
+    r = client.get("/")
+    assert r.status_code in (200, 503)          # 503 only when the frontend has not been built
+    if r.status_code == 200:
+        assert b"<div id=\"root\">" in r.data
+        assert client.get("/session/anything").status_code == 200   # SPA fallback
+    r = client.get("/api/does-not-exist")
+    assert r.status_code == 404 and r.get_json()["error"] == "not_found"
