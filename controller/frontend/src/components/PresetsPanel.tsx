@@ -114,7 +114,7 @@ export function GoDialog({ preset, onClose }: { preset: Preset; onClose: () => v
           Move now
         </button>
       </>}>
-      <p>Target: x {fmtNum(preset.pose.x, 0)}, y {fmtNum(preset.pose.y, 0)}, z {fmtNum(preset.pose.z, 0)} mm{dist !== null ? ` — about ${fmtNum(dist, 0)} mm from here` : ""}.</p>
+      <p>Target: x {fmtNum(preset.pose.x, 0)}, y {fmtNum(preset.pose.y, 0)}, z {fmtNum(preset.pose.z, 0)} mm{dist !== null ? `, about ${fmtNum(dist, 0)} mm from here` : ""}.</p>
       <p className="warn-text">All joints move at once. Nothing checks the path for obstacles, so watch the arm.</p>
       {!cap?.allowed && <p className="blocked-note">Unavailable: {cap?.reason}</p>}
       <label className="check check-lg">

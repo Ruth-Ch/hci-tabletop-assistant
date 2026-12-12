@@ -170,7 +170,7 @@ export function StationProvider({ children, pollMs = POLL_MS }: { children: Reac
   const stop = useCallback(
     (method: ControlMethod = "button") => {
       setNotice("STOP sent", "error");
-      api.stop(method).catch(() => setNotice("STOP could not reach the control server — use the power switch", "error")).finally(refresh);
+      api.stop(method).catch(() => setNotice("STOP could not reach the control server. Use the power switch.", "error")).finally(refresh);
     },
     [refresh, setNotice],
   );
@@ -194,7 +194,7 @@ export function StationProvider({ children, pollMs = POLL_MS }: { children: Reac
           await new Promise((r) => setTimeout(r, 100));
         }
       }
-      setNotice("Simulation ready — use the arrows or keyboard to move the virtual arm", "success");
+      setNotice("Simulation ready", "success");
       await refresh();
       return true;
     } catch (e) {

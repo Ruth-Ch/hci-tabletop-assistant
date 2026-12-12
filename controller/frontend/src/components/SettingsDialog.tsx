@@ -238,14 +238,14 @@ function CommissioningSettings() {
               <input type="checkbox" checked={i.checked} onChange={(e) => run(e.target.checked ? "Item ticked" : "Item cleared", () => api.post("/api/commissioning/item", { id: i.id, checked: e.target.checked, initials }), { quiet: true })} />
               <span>
                 <span className={`tag ${i.category === "safety" ? "tag-bad" : ""}`}>{i.category}</span> {i.text}
-                {i.checked && <small className="muted"> — {i.by}, {fmtTime(i.at)}</small>}
+                {i.checked && <small className="muted"> ({i.by}, {fmtTime(i.at)})</small>}
               </span>
             </label>
           </li>
         ))}
       </ol>
       <div className="row-btns">
-        <span className={`tag ${com.complete ? "tag-ok" : "tag-warn"}`}>{com.complete ? "Commissioning complete" : com.safety_complete ? "Safety items done — commissioning mode" : "Not started"}</span>
+        <span className={`tag ${com.complete ? "tag-ok" : "tag-warn"}`}>{com.complete ? "Commissioning complete" : com.safety_complete ? "Safety items done, commissioning mode" : "Not started"}</span>
         <span className="spacer" />
         <button className="btn" type="button" onClick={() => run("Checklist reset", () => api.post("/api/commissioning/reset", {}))}>Reset checklist</button>
       </div>

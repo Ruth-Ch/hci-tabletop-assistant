@@ -137,7 +137,7 @@ b { font-weight: 600; }
 .app { display: flex; flex-direction: column; min-height: 100vh; }
 .topbar {
   position: sticky; top: 0; z-index: 30;
-  display: flex; align-items: center; gap: 18px; height: 58px; padding: 0 20px;
+  display: flex; align-items: center; gap: 6px 18px; min-height: 58px; padding: 0 20px;
   background: var(--paper); border-bottom: 1px solid var(--rule);
 }
 .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
@@ -146,7 +146,8 @@ b { font-weight: 600; }
 .brand-mark .bm-arm { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .brand-mark .bm-joint { fill: var(--cobalt); }
 .brand h1 { font-size: 1rem; letter-spacing: -0.01em; }
-.tools-nav { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+/* nav wraps inside itself on big text so STOP never gets pushed to a new row */
+.tools-nav { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-left: auto; flex: 1 1 0; min-width: 0; flex-wrap: wrap; padding: 4px 0; }
 .nav-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: var(--r);
   border: 0; background: transparent; color: var(--pencil); font-size: 0.86rem; font-weight: 500; cursor: pointer;

@@ -83,7 +83,7 @@ export function ConnectionDialog({ onClose }: { onClose: () => void }) {
                 <span>Serial port</span>
                 <select value={port} onChange={(e) => setPort(e.target.value)}>
                   {!ports.length && <option value="">No ports found</option>}
-                  {ports.map((p) => <option key={p.device} value={p.device}>{p.device} — {p.description}{p.likely_arm ? " (likely the arm)" : ""}</option>)}
+                  {ports.map((p) => <option key={p.device} value={p.device}>{p.device} · {p.description}{p.likely_arm ? " (likely the arm)" : ""}</option>)}
                 </select>
               </label>
               <button type="button" className="btn" onClick={loadPorts}>Refresh</button>

@@ -137,7 +137,7 @@ function SystemTab() {
   const caps = r.capabilities;
   const items: [string, string][] = [
     ["Connection", `${r.connection.status}${r.connection.kind ? ` (${r.connection.kind})` : ""}`],
-    ["Physical control", r.control_enabled ? (caps.restricted ? "enabled — restricted" : "enabled") : "disabled"],
+    ["Physical control", r.control_enabled ? (caps.restricted ? "enabled, restricted" : "enabled") : "disabled"],
     ["Latched", r.latch ? `${r.latch.kind}: ${r.latch.reason}` : "no"],
     ["Feedback", r.telemetry ? `${r.telemetry.fresh ? "fresh" : "STALE"}, ${r.telemetry.trusted ? "trusted" : "UNVERIFIED link"}` : "none"],
     ["Kinematics check", r.kinematics_check.ok === null ? "—" : r.kinematics_check.ok ? `OK (${r.kinematics_check.error_mm} mm)` : `MISMATCH (${r.kinematics_check.error_mm} mm)`],
@@ -160,7 +160,7 @@ function SystemTab() {
           {(["cartesian", "joint", "gripper", "presets", "init"] as const).map((k) => (
             <li key={k} className={caps[k].allowed ? "ok" : "no"}>
               <span aria-hidden>{caps[k].allowed ? "✓" : "✕"}</span> <strong>{k}</strong>
-              {caps[k].allowed ? " — allowed" : ` — ${caps[k].reason}`}
+              {caps[k].allowed ? ": allowed" : `: ${caps[k].reason}`}
             </li>
           ))}
         </ul>
