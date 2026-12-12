@@ -1,4 +1,4 @@
-// camera, shown as "detail A" in the corner of the sheet.
+// camera, in the bottom corner of the sheet under the drawing.
 // the backend does the capturing; we fetch one jpeg at a time (see useFrameLoop)
 
 import { useEffect, useRef, useState } from "react";
@@ -77,6 +77,8 @@ export function CameraDetail() {
     : cam!.detector.status === "error" ? (cam!.detector.error ?? "detector error")
     : `${cam!.detector.count} found`;
 
+  const start = () => run("Camera starting", () => api.post("/api/camera/start", { index }));
+
   const probe = async () => {
     try {
       const r = await api.get<{ cameras: { index: number; label: string }[] }>("/api/camera/probe");
@@ -90,7 +92,7 @@ export function CameraDetail() {
   return (
     <section className={`detail ${running ? "" : "is-off"}`} aria-label="Camera">
       <header className="detail-head" data-shortcuts="off">
-        <span className="detail-title">DETAIL A · CAMERA</span>
+        <span className="detail-title">CAMERA</span>
         <span className={`detail-status cam-${cam?.status ?? "off"}`} role="status">{status}</span>
         <span className="spacer" />
         {!running && (
@@ -111,8 +113,9 @@ export function CameraDetail() {
             <CameraOff size={14} aria-hidden /> Stop
           </button>
         ) : (
-          <button type="button" className="btn btn-sm" onClick={() => run("Camera starting", () => api.post("/api/camera/start", { index }))}>
-            <Camera size={14} aria-hidden /> Start
+          // only shown on small screens, where the empty picture box is hidden
+          <button type="button" className="btn btn-sm cam-start-head" onClick={start}>
+            <Camera size={14} aria-hidden /> Start camera
           </button>
         )}
       </header>
@@ -120,7 +123,16 @@ export function CameraDetail() {
         {running && src ? (
           <img src={src} alt={`Live view of the workspace from camera ${cam?.index}`} />
         ) : (
-          <p className="detail-empty">{cam?.status === "error" ? cam.error : running ? "Waiting for a picture…" : "Camera off"}</p>
+          <div className="detail-empty">
+            {running ? <p>Waiting for a picture…</p> : (
+              <>
+                {cam?.status === "error" && <p className="cam-error-text">{cam.error}</p>}
+                <button type="button" className="btn cam-start" onClick={start}>
+                  <Camera size={16} aria-hidden /> Start camera
+                </button>
+              </>
+            )}
+          </div>
         )}
         {cam?.status === "warming_up" && <span className="frame-badge">Warming up</span>}
       </div>

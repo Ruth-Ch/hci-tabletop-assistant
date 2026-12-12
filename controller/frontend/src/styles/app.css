@@ -301,11 +301,14 @@ b { font-weight: 600; }
 .detail-title { font-family: var(--mono); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; }
 .detail-status { font-family: var(--mono); font-size: 0.72rem; color: var(--pencil); }
 .detail-status.cam-live { color: var(--green); } .detail-status.cam-error { color: var(--red); } .detail-status.cam-warming_up { color: var(--amber); }
-.detail-frame { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: #0b0b0a; margin: 8px; border: 1px solid var(--ink); }
-.detail-frame.is-off { aspect-ratio: auto; min-height: 64px; background: repeating-linear-gradient(45deg, transparent 0 8px, var(--grid-minor) 8px 9px); border-style: dashed; border-color: var(--rule-strong); }
+.detail-frame { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: #0b0b0a; margin: 6px 8px 4px; border: 1px solid var(--ink); }
+.detail-frame.is-off { aspect-ratio: auto; min-height: 96px; background: repeating-linear-gradient(45deg, transparent 0 8px, var(--grid-minor) 8px 9px); border-style: dashed; border-color: var(--rule-strong); }
 .detail-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .detail-frame:fullscreen { aspect-ratio: auto; border: 0; margin: 0; }
-.detail-empty { color: var(--pencil-2); font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.06em; }
+.detail-empty { display: grid; justify-items: center; gap: 6px; color: var(--pencil-2); font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.06em; text-align: center; padding: 8px; }
+.cam-error-text { color: var(--red); }
+.cam-start { background: var(--sheet); }
+.detail-head .cam-start-head { display: none; }
 .frame-badge { position: absolute; left: 8px; top: 8px; padding: 2px 7px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 0.72rem; }
 .detail-tools { display: flex; align-items: center; gap: 10px; padding: 0 8px 8px; flex-wrap: wrap; }
 .det-status { font-family: var(--mono); font-size: 0.72rem; color: var(--cobalt); }
@@ -603,6 +606,7 @@ input:not([type="checkbox"]):not([type="radio"]):focus-visible, select:focus-vis
   .tb-title { display: none; }
   .tools { padding-top: 0; }
   .detail.is-off .detail-frame, .detail.is-off .detail-tools { display: none; }
+  .detail.is-off .detail-head .cam-start-head { display: inline-flex; }
   .sheet-bottom:has(.detail.is-off) { grid-template-columns: 1fr; }
   .sheet-bottom:has(.detail.is-off) .detail { border-right: 0; border-bottom: 1px solid var(--ink); }
   .sb-who .muted, .sb-count { display: none; }
