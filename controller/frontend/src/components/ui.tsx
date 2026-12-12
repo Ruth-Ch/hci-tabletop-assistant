@@ -4,9 +4,11 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { X } from "lucide-react";
 import type { ControlMethod } from "../services/types";
 import { GLOBAL_REASONS } from "./Banners";
+import { usePreview, type PreviewRequest } from "../hooks/usePreview";
 
 // ------------------------------------------------------------------ Dialog
-export function Dialog({ title, onClose, children, footer, wide, describedBy }: {
+export function Dialog({ title, onClose, children, footer, wide, describedBy, variant }: {
+  variant?: "drawer";
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -49,8 +51,8 @@ export function Dialog({ title, onClose, children, footer, wide, describedBy }: 
     };
   }, [onClose]);
   return (
-    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={`dialog ${wide ? "dialog-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy} tabIndex={-1}>
+    <div className={`dialog-backdrop ${variant === "drawer" ? "backdrop-drawer" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} className={`dialog ${wide ? "dialog-wide" : ""} ${variant === "drawer" ? "dialog-drawer" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy} tabIndex={-1}>
         <header className="dialog-head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close dialog">
@@ -77,12 +79,15 @@ export interface MoveButtonProps {
   waitForIdle: () => Promise<boolean>;
   children?: ReactNode;
   iconOnly?: boolean;
+  // what to draw on the sheet while this button is hovered / focused
+  preview?: PreviewRequest;
 }
 
 // one press = one small step (the backend checks every one).
 // with "repeat while held" turned on we only ask for the next step after the last
 // one finished, and stop as soon as you let go / leave the button / switch tabs / get an error
-export function MoveButton({ label, hint, icon, shortcut, className = "", blockedReason, repeat, onStep, waitForIdle, children, iconOnly }: MoveButtonProps) {
+export function MoveButton({ label, hint, icon, shortcut, className = "", blockedReason, repeat, onStep, waitForIdle, children, iconOnly, preview }: MoveButtonProps) {
+  const { show, clear } = usePreview();
   const [flash, setFlash] = useState<"" | "sent" | "fail">("");
   const [holding, setHolding] = useState(false);
   const holdRef = useRef(false);
@@ -143,7 +148,13 @@ export function MoveButton({ label, hint, icon, shortcut, className = "", blocke
       onPointerUp={release}
       onPointerCancel={release}
       onLostPointerCapture={release}
-      onPointerLeave={release}
+      onPointerEnter={() => preview && show(preview)}
+      onPointerLeave={() => {
+        release();
+        if (preview) clear();
+      }}
+      onFocus={() => preview && show(preview)}
+      onBlur={() => preview && clear()}
       onClick={async () => {
         if (suppressClick.current) {
           suppressClick.current = false;
@@ -155,7 +166,7 @@ export function MoveButton({ label, hint, icon, shortcut, className = "", blocke
     >
       {icon && <span className="move-btn-icon" aria-hidden>{icon}</span>}
       {!iconOnly && <span className="move-btn-label">{children ?? label}</span>}
-      {shortcut && !iconOnly && <kbd className="move-btn-kbd" aria-hidden>{shortcut}</kbd>}
+      {shortcut && <kbd className="key" aria-hidden>{shortcut}</kbd>}
       <span id={descId} className="sr-only">
         {blocked ? `Unavailable: ${blockedReason}` : hint}
       </span>

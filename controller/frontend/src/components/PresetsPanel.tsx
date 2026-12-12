@@ -99,7 +99,7 @@ export function PresetsPanel() {
   );
 }
 
-function GoDialog({ preset, onClose }: { preset: Preset; onClose: () => void }) {
+export function GoDialog({ preset, onClose }: { preset: Preset; onClose: () => void }) {
   const { state, run } = useStation();
   const [clear, setClear] = useState(false);
   const t = state?.robot.telemetry;

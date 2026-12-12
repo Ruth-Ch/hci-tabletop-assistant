@@ -31,14 +31,15 @@ afterEach(() => {
 });
 
 describe("startup", () => {
-  it("starts disconnected, sends no movement and explains why controls are unavailable", async () => {
+  it("starts on the get-ready screen with no movement controls and sends nothing", async () => {
     const server = installFakeServer(makeState());
     renderApp();
-    expect(await screen.findByRole("button", { name: /Connection: Disconnected/ })).toBeInTheDocument();
-    const fwd = screen.getByRole("button", { name: "Move forward" });
-    expect(fwd).toHaveAttribute("aria-disabled", "true");
-    expect(fwd).toHaveAccessibleDescription(/Unavailable: Not connected/);
-    fireEvent.click(fwd);
+    expect(await screen.findByRole("heading", { name: "Choose an arm" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start simulation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect to arm…" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Move forward" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open gripper" })).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "ArrowUp" });
     await new Promise((r) => setTimeout(r, 60));
     expect(moveCalls(server)).toHaveLength(0);
   });
@@ -79,7 +80,8 @@ describe("movement", () => {
     expect(moveCalls(server)).toHaveLength(1);
 
     // Typing an "r" or arrow in the session form must not move the arm.
-    await userEvent.click(screen.getByRole("tab", { name: "Research session" }));
+    await userEvent.click(screen.getByRole("button", { name: "Review" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Research session" }));
     const pid = await screen.findByLabelText(/Participant ID/);
     await userEvent.type(pid, "Pr{ArrowUp}f");
     await new Promise((r) => setTimeout(r, 50));
@@ -121,19 +123,20 @@ describe("stop", () => {
   });
 
   it("STOP works even when typing in a field", async () => {
-    const server = installFakeServer(makeState({ connected: true, enabled: true }));
+    const state = makeState({ connected: true, enabled: true });
+    state.session = { session: { session_id: "S1", participant_id: "P07", condition: "WoZ", researcher: "", started_at: "" }, task: null, tasks: [], recent_events: [] };
+    const server = installFakeServer(state);
     renderApp();
-    await userEvent.click(await screen.findByRole("tab", { name: "Research session" }));
-    const pid = await screen.findByLabelText(/Participant ID/);
-    pid.focus();
-    fireEvent.keyDown(pid, { key: "Escape" });
+    const field = await screen.findByLabelText("Next task");
+    field.focus();
+    fireEvent.keyDown(field, { key: "Escape" });
     await waitFor(() => expect(server.calls.some((c) => c.path === "/api/stop")).toBe(true));
   });
 
   it("a latched stop is shown, announced and blocks the controls", async () => {
     installFakeServer(makeState({ connected: true, enabled: true, latch: "stop" }));
     renderApp();
-    expect(await screen.findByText("STOPPED")).toBeInTheDocument();
+    expect((await screen.findAllByText("Stopped")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getByTestId("live-assertive")).toHaveTextContent(/Stopped/));
     expect(screen.getByRole("button", { name: "Move forward" })).toHaveAttribute("aria-disabled", "true");
   });
@@ -170,7 +173,7 @@ describe("dialogs and accessibility", () => {
   it("the shortcut reference lists single-key shortcuts", async () => {
     installFakeServer(makeState());
     renderApp();
-    await screen.findByText(/Disconnected/);
+    await screen.findByRole("heading", { name: "Choose an arm" });
     fireEvent.keyDown(document.body, { key: "?" });
     const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
     expect(within(dialog).getByText("Raise gripper")).toBeInTheDocument();
@@ -194,15 +197,20 @@ describe("dialogs and accessibility", () => {
     await waitFor(() => expect(server.calls.find((c) => c.path === "/api/control/claim")?.body).toMatchObject({ takeover: true }));
   });
 
-  it("simplified layout hides advanced panels", async () => {
-    installFakeServer(makeState());
+  it("participant view keeps only the pad, raise/lower, open/grip and STOP", async () => {
+    installFakeServer(makeState({ connected: true, enabled: true }));
     renderApp();
     await screen.findByRole("button", { name: "Move forward" });
-    expect(screen.getByText(/Individual joints/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Simplified layout" }));
-    expect(screen.queryByText(/Individual joints/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Move forward" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open gripper" })).toBeInTheDocument();
+    expect(screen.getByText("Joints")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Participant view" }));
+    expect(screen.queryByText("Joints")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved positions")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Step size" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Tilt up/ })).not.toBeInTheDocument();
+    for (const name of ["Move forward", "Move back", "Move left", "Move right", "Raise gripper", "Lower gripper", "Open gripper", "Close to grip position"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("button", { name: /STOP/ })).toBeInTheDocument();
   });
 });
 
@@ -244,6 +252,97 @@ describe("simulation", () => {
     expect(order.indexOf("/api/control/claim")).toBeLessThan(order.indexOf("/api/connect"));
     expect(server.calls.find((c) => c.path === "/api/control/claim")?.body).toMatchObject({ takeover: true });
     expect(server.calls.find((c) => c.path === "/api/connect")?.body).toEqual({ kind: "simulation" });
+  });
+});
+
+describe("preview before commit", () => {
+  it("hovering or focusing a move asks for a preview, never a move, and draws the ghost", async () => {
+    const server = installFakeServer(makeState({ connected: true, enabled: true }));
+    renderApp();
+    const fwd = await screen.findByRole("button", { name: "Move forward" });
+    await waitFor(() => expect(fwd).not.toHaveAttribute("aria-disabled"));
+    fireEvent.focus(fwd);
+    await waitFor(() => expect(server.calls.some((c) => c.path === "/api/preview/cartesian")).toBe(true));
+    expect(server.calls.find((c) => c.path === "/api/preview/cartesian")?.body).toEqual({ direction: "forward", step_mm: 10 });
+    expect(await screen.findByText("Preview")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Side view.*Target at x 356/ })).toBeInTheDocument();
+    expect(moveCalls(server)).toHaveLength(0);
+    fireEvent.blur(fwd);
+    await waitFor(() => expect(screen.queryByText("Preview")).not.toBeInTheDocument());
+  });
+
+  it("a refused preview shows the reason", async () => {
+    const server = installFakeServer(makeState({ connected: true, enabled: true }));
+    server.refusePreview = "Target x = 426.2 mm is outside the configured workspace (80 to 420 mm)";
+    renderApp();
+    const fwd = await screen.findByRole("button", { name: "Move forward" });
+    fireEvent.pointerEnter(fwd);
+    expect(await screen.findByText("Refused")).toBeInTheDocument();
+    expect(screen.getByText(/outside the configured workspace/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Side view.*Refused target/ })).toBeInTheDocument();
+  });
+});
+
+describe("one step control", () => {
+  it("drives move, wrist and gripper steps together", async () => {
+    const server = installFakeServer(makeState({ connected: true, enabled: true }));
+    renderApp();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Move forward" })).not.toHaveAttribute("aria-disabled"));
+    await userEvent.click(screen.getByRole("radio", { name: "Fine" }));
+    await userEvent.click(screen.getByRole("radio", { name: "2 millimetres, 0.5 degrees" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move forward" }));
+    await waitFor(() => expect(moveCalls(server)).toHaveLength(1));
+    await userEvent.click(screen.getByRole("button", { name: /Tilt down/ }));
+    await waitFor(() => expect(moveCalls(server)).toHaveLength(2));
+    await userEvent.click(screen.getByRole("button", { name: /Close a little/ }));
+    await waitFor(() => expect(moveCalls(server)).toHaveLength(3));
+    expect(moveCalls(server)[0].body).toMatchObject({ step_mm: 2 });
+    expect(moveCalls(server)[1].body).toMatchObject({ action: "tilt_down", step_deg: 0.5 });
+    expect(moveCalls(server)[2].body).toMatchObject({ action: "close_step", step_deg: 3 });
+  });
+});
+
+describe("session bar", () => {
+  it("shows during a session and its actions post to the api", async () => {
+    const state = makeState({ connected: true, enabled: true });
+    state.session = {
+      session: { session_id: "S1", participant_id: "P07", condition: "WoZ", researcher: "", started_at: "" },
+      task: { task_id: "T01", task_label: "Bring the cup", started_at: "", ended_at: null, duration_s: null, outcome: null, interactions: 3, stop_events: 0, errors: 0, physical_commands: 0, simulated_commands: 3, notes: "", difficulties: [], elapsed_s: 42 },
+      tasks: [], recent_events: [],
+    };
+    const server = installFakeServer(state);
+    renderApp();
+    const bar = await screen.findByRole("region", { name: "Research session" });
+    expect(within(bar).getByText("Bring the cup")).toBeInTheDocument();
+    expect(within(bar).getByText("0:42")).toBeInTheDocument();
+    await userEvent.type(within(bar).getByLabelText("Observation"), "reached for the wrong cup");
+    await userEvent.click(within(bar).getByRole("button", { name: "Difficulty" }));
+    await waitFor(() => expect(server.calls.find((c) => c.path === "/api/session/note")?.body).toEqual({ text: "reached for the wrong cup", kind: "difficulty" }));
+    await userEvent.click(within(bar).getByRole("button", { name: "Success" }));
+    await waitFor(() => expect(server.calls.find((c) => c.path === "/api/session/task/end")?.body).toMatchObject({ outcome: "success" }));
+  });
+
+  it("is hidden when no session is running", async () => {
+    installFakeServer(makeState({ connected: true, enabled: true }));
+    renderApp();
+    await screen.findByRole("button", { name: "Move forward" });
+    expect(screen.queryByRole("region", { name: "Research session" })).not.toBeInTheDocument();
+  });
+});
+
+describe("STOP is always there", () => {
+  it.each([
+    ["disconnected", makeState()],
+    ["control off", makeState({ connected: true })],
+    ["operating", makeState({ connected: true, enabled: true })],
+    ["stopped", makeState({ connected: true, enabled: true, latch: "stop" })],
+    ["fault", makeState({ connected: true, latch: "fault" })],
+    ["other tab has control", makeState({ connected: true, owner: "someone-else" })],
+  ])("%s", async (_name, state) => {
+    installFakeServer(state);
+    renderApp();
+    const stop = await screen.findByRole("button", { name: /STOP/ });
+    expect(stop).toBeEnabled();
   });
 });
 

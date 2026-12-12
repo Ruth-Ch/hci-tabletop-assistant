@@ -1,4 +1,5 @@
-// tabs at the bottom: position table, movement history, research session, saved positions, system
+// the Review drawer: history, research session setup/export, saved positions, position table, system.
+// stuff you look at between moves, kept out of the way while operating
 
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useStation } from "../hooks/useStation";
@@ -6,17 +7,26 @@ import { usePreferences } from "../hooks/usePreferences";
 import { fmtAngle, fmtNum, fmtTime, OUTCOME_TEXT } from "../services/format";
 import { SessionPanel } from "./SessionPanel";
 import { PresetsPanel } from "./PresetsPanel";
+import { Dialog } from "./ui";
 
 const TABS = [
-  { id: "position", label: "Position" },
-  { id: "history", label: "Movement history" },
+  { id: "history", label: "History" },
   { id: "session", label: "Research session" },
   { id: "presets", label: "Saved positions" },
+  { id: "position", label: "Position" },
   { id: "system", label: "System" },
 ] as const;
-type TabId = (typeof TABS)[number]["id"];
+export type TabId = (typeof TABS)[number]["id"];
 
-export function BottomPanel({ initial = "position" as TabId }) {
+export function ReviewDrawer({ onClose, initial = "history" }: { onClose: () => void; initial?: TabId }) {
+  return (
+    <Dialog title="Review" onClose={onClose} variant="drawer">
+      <BottomPanel initial={initial} />
+    </Dialog>
+  );
+}
+
+export function BottomPanel({ initial = "history" as TabId }) {
   const [tab, setTab] = useState<TabId>(initial);
   const base = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
