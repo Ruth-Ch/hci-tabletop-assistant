@@ -63,3 +63,10 @@ def test_detection_end_to_end_with_sample_image(app, client, monkeypatch):
     finally:
         client.post("/api/camera/overlay", json={"detections": False})
         cam.stop()
+
+
+def test_label_goes_inside_the_box_when_it_touches_the_top():
+    from backend.camera import label_band
+    assert label_band(100, 14) == (76, 100)      # room above: label above the box
+    top, bottom = label_band(3, 14)
+    assert top >= 0 and bottom > top             # no room: label inside, nothing cut off

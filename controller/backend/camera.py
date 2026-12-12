@@ -36,6 +36,15 @@ def _backend_flag(name: str):
             "msmf": cv2.CAP_MSMF, "any": cv2.CAP_ANY}[name]
 
 
+def label_band(box_top: int, text_h: int) -> tuple[int, int]:
+    # label normally sits above the box. if the box touches the top of the picture
+    # there's no room, so put it just inside the box instead (used to get cut off)
+    h = text_h + 10
+    if box_top - h >= 0:
+        return box_top - h, box_top
+    return box_top, box_top + h
+
+
 class Detector:
     """Lazily loads YOLO on first use and runs it on the latest frame."""
 
@@ -230,8 +239,9 @@ class CameraManager:
             cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 200, 255), 2)
             label = d["label"] + (f" {d['confidence']:.0%}" if self.overlay["confidence"] else "")
             (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
-            cv2.rectangle(frame, (x1, max(0, y1 - th - 10)), (x1 + tw + 8, y1), (0, 200, 255), -1)
-            cv2.putText(frame, label, (x1 + 4, y1 - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
+            top, bottom = label_band(y1, th)
+            cv2.rectangle(frame, (x1, top), (x1 + tw + 8, bottom), (0, 200, 255), -1)
+            cv2.putText(frame, label, (x1 + 4, bottom - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
         return frame
 
     def jpeg(self) -> bytes | None:
