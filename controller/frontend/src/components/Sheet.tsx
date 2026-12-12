@@ -1,7 +1,7 @@
 // the drawing sheet. this is the main thing on screen: the arm drawn like an
 // engineering drawing (side + top view), the preview ghost with dimension lines,
-// state stamps (SIMULATION / STOPPED / FAULT), the camera as "detail A" and the
-// title block with all the status in one place.
+// state stamps (SIMULATION / STOPPED / FAULT), the camera box and the title block
+// with all the status in one place.
 // everything is drawn from the firmware's own FK (backend/kinematics.py) so it
 // matches what the arm reports. we never draw a made up position as if it was real.
 
@@ -20,6 +20,8 @@ type Pt = [number, number];
 
 // screen coords: side view = (reach, -z), top view = (-y, -x)
 // (svg y goes down, and in the top view +x should point up the screen)
+// the boxes are in mm. picked by eye so the arm at full reach (~500 mm) plus the
+// base and the "YOU" marker all fit with a bit of margin. not magic, just tuned
 const SIDE_FULL: VB = { x: -160, y: -420, w: 780, h: 640 };
 const TOP_FULL: VB = { x: -460, y: -560, w: 920, h: 755 };
 const ZOOM_W = 220;          // mm across in fine mode
@@ -54,13 +56,17 @@ function Arm({ points, kind, gripper, k }: { points: Pt[]; kind: "live" | "ghost
   const [wx, wy] = points[2];
   const [tx, ty] = points[3];
   const ang = Math.atan2(ty - wy, tx - wx);
-  // jaw gap is just illustrative (scaled from the open..closed range), not a real width
+  // jaw gap is just illustrative (scaled from the open..closed range), not a real width.
+  // 3.13 = closed, 1.09 = open (rad), same as the default config. hardcoded because
+  // it's only for the picture; the real values come from config (see TitleBlock's % closed)
   const open = gripper === undefined ? 0.5 : Math.max(0, Math.min(1, (3.13 - gripper) / (3.13 - 1.09)));
   const jaw = (10 + open * 22) * Math.max(k, 0.5);
   const len = 26 * Math.max(k, 0.5);
   const nx = -Math.sin(ang);
   const ny = Math.cos(ang);
   const c = 7 * k; // centre-mark size
+  // k = how zoomed in we are (1 = whole arm). everything gets multiplied by it so
+  // lines and joints don't turn into blobs in fine mode
   const solid = kind === "live" || kind === "stale";
   return (
     <g className={`arm arm-${kind}`}>
@@ -127,7 +133,10 @@ function Trail({ points, k }: { points: Pt[]; k: number }) {
   return <polyline className="trail" points={points.map((p) => p.join(",")).join(" ")} style={{ strokeWidth: 2.2 * k }} aria-hidden />;
 }
 
-// remembers the last ~80 tip positions so you can see the path
+// remembers the last ~80 tip positions so you can see the path.
+// bit cheeky: it appends during render (into a ref) instead of in an effect.
+// works fine because it only adds when the tip actually moved, so re-renders
+// don't spam points. resetKey clears it when you reconnect
 function useTrail(pose: PoseGeometry | undefined, resetKey: string) {
   const ref = useRef<{ side: Pt[]; top: Pt[] }>({ side: [], top: [] });
   const [, force] = useState(0);
@@ -161,6 +170,8 @@ function ScaleBar({ vb, mm, k }: { vb: VB; mm: number; k: number }) {
   );
 }
 
+// one word for "what's going on". order matters: the worst thing wins, so a
+// stopped arm says Stopped even though it's also technically connected
 function stateOf(s: ReturnType<typeof useStation>) {
   const r = s.state?.robot;
   if (!s.backendOk) return { word: "No server", tone: "bad" };
@@ -183,6 +194,9 @@ function Cell({ k, children, wide, className = "" }: { k: string; children: Reac
   );
 }
 
+// the box in the bottom right, like the title block on a real drawing.
+// this is THE place for status. if you want to show something new about the arm,
+// add a Cell here instead of sprinkling it around the page again
 function TitleBlock({ open }: { open: (d: DialogName) => void }) {
   const station = useStation();
   const { state, config } = station;
@@ -228,6 +242,8 @@ function TitleBlock({ open }: { open: (d: DialogName) => void }) {
   );
 }
 
+// big rubber-stamp style labels across the drawing. SIMULATION is faint and always
+// there in sim mode; STOPPED / FAULT / No server are loud and come with the action
 function Stamps({ open }: { open: (d: DialogName) => void }) {
   const { state, backendOk, hasControl } = useStation();
   const r = state?.robot;
@@ -275,7 +291,9 @@ export function Sheet({ open }: { open: (d: DialogName) => void }) {
   const kT = topVB.w / TOP_FULL.w;
   const gridStep = zoom ? 50 : 100;
 
-  // while a move is running show where it's going; otherwise the hover preview
+  // while a move is running show where it's going; otherwise the hover preview.
+  // state_only means "the move is fine, control just isn't on", so we still draw it
+  // blue rather than amber (it's not the move that's the problem)
   const moving = !!(req && r?.busy);
   const ghost = moving ? { pose: req!.pose, joints: req!.joints, refused: false, measure: "" }
     : preview?.pose ? { pose: preview.pose, joints: preview.joints ?? undefined, refused: !preview.ok && !preview.state_only, measure: preview.measure }

@@ -20,6 +20,8 @@ export default function App() {
   const station = useStation();
   const { prefs, set } = usePreferences();
   const [dialog, setDialog] = useState<DialogName>(null);
+  // shortcuts use the same step as the buttons, so pressing ↑ and clicking Forward
+  // always do the same thing
   const cart = useStepChoice("cart");
   const joint = useStepChoice("joint");
   const grip = useStepChoice("grip");
@@ -58,6 +60,8 @@ export default function App() {
     ];
   }, [station, cart.step, joint.step, grip.step, set]);
 
+  // Esc = STOP is handled separately inside useShortcuts so it works even while
+  // you're typing in a field (every other key is ignored there)
   useShortcuts(shortcuts, () => station.stop("keyboard"), true);
   const close = () => setDialog(null);
 
@@ -66,6 +70,7 @@ export default function App() {
       <div className={`app layout-${prefs.layout}`}>
         <a className="skip-link" href="#main-controls">Skip to controls</a>
         <TopBar open={setDialog} />
+        {/* participant view hides the study tools, the participant doesn't need a timer in their face */}
         {prefs.layout !== "simple" && <SessionBar open={setDialog} />}
         <main className="station" id="main-controls">
           <Sheet open={setDialog} />

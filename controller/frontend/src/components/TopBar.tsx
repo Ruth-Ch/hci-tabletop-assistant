@@ -17,6 +17,8 @@ export function TopBar({ open }: { open: (d: DialogName) => void }) {
     : conn === "connected" ? (kind === "simulation" ? "Simulation" : kind === "serial" ? "USB serial" : "Wi‑Fi (HTTP)")
     : conn === "lost" ? "Connection lost" : conn === "error" ? "Connection failed" : "Disconnected";
   const participant = prefs.layout === "simple";
+  // ends up as a class on the header (mode-hardware / mode-simulation / mode-none).
+  // nothing styles it yet, left in so we can mark the real-arm mode later
   const mode = !backendOk ? "none" : conn === "connected" ? (r?.physical ? "hardware" : "simulation") : "none";
 
   return (

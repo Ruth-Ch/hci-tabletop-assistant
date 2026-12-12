@@ -16,6 +16,8 @@ export function SessionBar({ open }: { open: (d: DialogName) => void }) {
   if (!s?.session) return null;
   const t = s.task;
 
+  // same text box for both. difficulties get their own list on the task in the
+  // export, notes are just free text for the researcher
   const log = (kind: "note" | "difficulty") =>
     run(kind === "note" ? "Note logged" : "Difficulty logged", () => api.post("/api/session/note", { text: note, kind })).then((ok) => ok && setNote(""));
 
@@ -30,6 +32,7 @@ export function SessionBar({ open }: { open: (d: DialogName) => void }) {
           <span className="mono">{t.task_id}</span> {t.task_label}
           <span className="sb-timer mono" aria-label={`${fmtDuration(t.elapsed_s)} elapsed`}>{fmtDuration(t.elapsed_s)}</span>
           <span className="sb-count">{t.interactions} presses</span>
+          {/* pressing any of these ends the task, there's no separate "end" button */}
           <span className="sb-outcomes" role="group" aria-label="End task with outcome">
             {(["success", "partial", "failure", "abandoned"] as const).map((o) => (
               <button key={o} type="button" className={`btn btn-sm outcome-${o}`}

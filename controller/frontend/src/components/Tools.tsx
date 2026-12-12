@@ -25,6 +25,7 @@ export function useStepChoice(kind: "cart" | "joint" | "grip") {
   const { prefs, set } = usePreferences();
   const caps = state?.robot.capabilities;
   const mode = prefs.stepMode;
+  // fallbacks are only for the split second before /api/config loads
   const cartList = (mode === "fine" ? config?.cartesian.fine_steps_mm : config?.cartesian.normal_steps_mm) ?? (mode === "fine" ? [2, 5] : [10, 20]);
   const jointList = (mode === "fine" ? config?.joint_jog.fine_steps_deg : config?.joint_jog.normal_steps_deg) ?? (mode === "fine" ? [0.5, 1, 2] : [5, 10]);
   const idx = Math.min(prefs.cartStep[mode] ?? 0, cartList.length - 1);
@@ -32,10 +33,13 @@ export function useStepChoice(kind: "cart" | "joint" | "grip") {
   let raw: number;
   if (kind === "cart") raw = cartList[idx];
   else if (kind === "joint") raw = jointList[Math.min(idx, jointList.length - 1)];
+  // gripper has its own two values instead of a list (it's a much smaller range)
   else raw = mode === "fine" ? config?.gripper.fine_step_deg ?? 3 : config?.gripper.normal_step_deg ?? 10;
   return {
     mode,
     idx,
+    // never offer more than the server allows right now (e.g. before commissioning
+    // it caps steps small). the server checks again anyway, this just avoids a refusal
     step: Math.min(raw, capMax ?? Infinity),
     options: cartList,
     jointOptions: jointList,
@@ -86,6 +90,8 @@ const DIRS: Record<Direction, { name: string; label: string; hint: string; key: 
   down: { name: "Lower gripper", label: "Lower", hint: "Lower the gripper toward the table", key: "F", icon: <ChevronsDown size={22} strokeWidth={2.2} /> },
 };
 
+// why a group of buttons is off right now, or null if they work.
+// shown as the disabled reason on each button (and read out by screen readers)
 function useReason(cap: "cartesian" | "gripper" | "joint" | "presets") {
   const { state, hasControl } = useStation();
   const c = state?.robot.capabilities[cap];
@@ -116,6 +122,8 @@ function MovePad() {
         <span className="tool-meta">directions from your seat</span>
       </div>
       <div className="cart-grid">
+        {/* 3x3 grid, the empty spans are the corners. middle is "you" so the
+            arrows read as directions from the participant's seat */}
         <div className="dpad" role="group" aria-label="Move across the table">
           <span />
           {btn("forward")}
@@ -138,6 +146,8 @@ function MovePad() {
 }
 
 // ------------------------------------------------------------------ hand
+// little hand-drawn icons for the wrist/jaw buttons. lucide doesn't have
+// anything that looks like a gripper tilting so we drew our own
 function TiltGlyph({ down }: { down: boolean }) {
   return (
     <svg viewBox="0 0 40 24" width="30" height="18" aria-hidden className="glyph">
@@ -173,6 +183,8 @@ function HandGroup({ compact }: { compact?: boolean }) {
   const gReason = useReason("gripper");
   const jReason = useReason("joint");
   const restricted = !!state?.robot.capabilities.restricted;
+  // full open / grip jump straight to a stored value, so they stay locked until
+  // someone has checked those values on the real gripper. small steps are always ok
   const fullReason = gReason ?? (restricted ? "Full open and grip unlock once the gripper values are checked. Use the small steps." : null);
   const g = config?.gripper;
 
@@ -230,6 +242,8 @@ function HandGroup({ compact }: { compact?: boolean }) {
 }
 
 // ---------------------------------------------------------------- joints
+// only the big three here. wrist + roll used to be in this list too but then you
+// had two different buttons for the same joint
 const ARM_JOINTS = [
   { key: "base", name: "Base", plus: "toward arm's left", minus: "toward arm's right" },
   { key: "shoulder", name: "Shoulder", plus: "lean forward", minus: "lean back" },
@@ -287,9 +301,12 @@ function SavedPositions({ open }: { open: (d: DialogName) => void }) {
   const [goTo, setGoTo] = useState<Preset | null>(null);
   const r = state?.robot;
   const load = () => api.get<{ presets: Preset[] }>("/api/presets").then((x) => setPresets(x.presets)).catch(() => {});
+  // reload when history changes, which is a lazy way of catching "someone saved or
+  // deleted a preset" without a separate event. TODO maybe a presets version number
   useEffect(() => {
     load();
   }, [r?.history.length]);
+  // a position saved in the simulator means nothing on the real arm and vice versa
   const usable = presets.filter((p) => p.mode === r?.mode);
   return (
     <details className="tool-block drawer">
@@ -334,6 +351,9 @@ function PresetGo({ preset, onGo }: { preset: Preset; onGo: () => void }) {
 }
 
 // -------------------------------------------------------------- get ready
+// what you see before you're allowed to move anything. used to be the full tool
+// column with every button greyed out, which told you nothing. now it's just the
+// next thing you need to do
 function GetReady({ open }: { open: (d: DialogName) => void }) {
   const { state, backendOk, hasControl, claim, startSimulation, run } = useStation();
   const r = state?.robot;
@@ -401,6 +421,9 @@ export function Tools({ open }: { open: (d: DialogName) => void }) {
   const { prefs } = usePreferences();
   const r = state?.robot;
   const participant = prefs.layout === "simple";
+  // show the real tools once you're connected + control is on. also when latched
+  // (stopped), so the buttons stay put and just grey out instead of the whole
+  // column jumping back to "get ready" the moment someone hits STOP
   const ready = backendOk && r && r.connection.status === "connected" && (r.control_enabled || r.latch) && (hasControl || !r.owner);
 
   if (!ready) {

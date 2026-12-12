@@ -38,8 +38,11 @@ const PreviewContext = createContext<Ctx>({ preview: null, show: () => {}, clear
 export function PreviewProvider({ children }: { children: ReactNode }) {
   const { state } = useStation();
   const [preview, setPreview] = useState<PreviewResult | null>(null);
-  const active = useRef<PreviewRequest | null>(null);
+  const active = useRef<PreviewRequest | null>(null);  // control currently hovered/focused
   const timer = useRef<number | undefined>(undefined);
+  // bumped on every request + every clear. an answer only counts if its number is
+  // still the latest, otherwise a slow response could draw a ghost for a button
+  // you left ages ago
   const seq = useRef(0);
 
   const fetchPreview = useCallback(async (req: PreviewRequest) => {

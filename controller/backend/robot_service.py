@@ -32,13 +32,15 @@ from .config_store import ConfigStore
 from .safety import SafetyError
 from .transports import HttpTransport, MockTransport, SerialTransport, Transport, TransportError
 
+# what a move *would* do, worked out before anything gets sent.
+# real moves hand this to _execute, previews just read target/label off it
 @dataclass
 class Plan:
-    cmd: dict
-    category: str
-    label: str
-    target: dict
-    keys: tuple
+    cmd: dict          # the json command for the firmware (T:101/102/106)
+    category: str      # for the log: cartesian / joint / gripper / preset ...
+    label: str         # human text, ends up in history + the sheet caption
+    target: dict       # joint angles (rad) after the move
+    keys: tuple        # which joints this move is allowed to change
 
 
 @contextmanager
@@ -671,6 +673,8 @@ class RobotService:
 
     def move_joint(self, token, joint: str, sign: int, step_deg: float, method: str = "button",
                    category: str = "joint") -> dict:
+        # yes _plan_joint checks these too. doing it before _preflight means a typo
+        # in the request comes back as "bad joint" instead of "you don't have control"
         if joint not in protocol.JOINT_KEYS or joint == "gripper":
             raise SafetyError("bad_joint", "Unknown joint (use the gripper controls for the gripper)")
         if sign not in (1, -1):
@@ -700,6 +704,8 @@ class RobotService:
         return self._run(plan, method, current)
 
     # ------------------------------------------------------------- preview
+    # which capability each preview kind depends on (orientation is just wrist/roll
+    # joints underneath, and presets are a full joint move)
     _PREVIEW_CAP = {"cartesian": "cartesian", "joint": "joint", "orientation": "joint",
                     "gripper": "gripper", "joints": "presets"}
 
@@ -713,6 +719,8 @@ class RobotService:
             current = dict(self.feedback.joints)
             caps = self.capabilities()
             cfg = self.config.get()
+        # copied everything we need under the lock, the planners below don't touch
+        # self state so they can run without it (hovering shouldn't block real moves)
         cap = caps[self._PREVIEW_CAP[kind]]
         state_reason = None if cap["allowed"] else cap["reason"]
         target, label, reason = None, "", state_reason
