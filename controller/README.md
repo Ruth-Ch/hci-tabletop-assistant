@@ -6,10 +6,8 @@ our HCI practicum's Wizard‑of‑Oz studies. It replaces the manufacturer's
 feedback, a camera view, saved positions and research‑session logging.
 
 > **Status:** software‑tested with a simulated arm and a simulated serial device (183 automated tests).
+> **Not yet tested on the physical arm.** Use commissioning mode and supervision
 > before any hardware use.
-
-| Document | Contents |
-|---|---|
 
 ## What it does
 

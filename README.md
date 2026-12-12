@@ -31,8 +31,7 @@ Installation, launch commands for macOS and Windows, usage and limitations:
 
 | Path | Purpose |
 |---|---|
-| `controller/` | The accessible control station (Flask backend, React frontend, tests, docs) |
-| `controller/docs/` | Safety & commissioning, firmware/protocol notes, research method & data dictionary |
+| `controller/` | The accessible control station (Flask backend, React frontend, tests) |
 | `controller/models/` | YOLO weights for the camera's optional detection overlay (git‑ignored) |
 
 ### Removed in the re‑scope
