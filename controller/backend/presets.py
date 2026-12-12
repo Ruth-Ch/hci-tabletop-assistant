@@ -1,8 +1,8 @@
-"""Saved arm positions for repeatable Wizard-of-Oz tasks.
+"""
+presets.py - saved arm positions so we can repeat the same poses between sessions.
 
-A preset is only ever captured from FRESH measured feedback (or simulated
-feedback, which is labelled as such and can never be replayed on hardware).
-No coordinates are shipped with the application.
+Only captured from fresh feedback. Positions saved in simulation can't be used
+on the real arm. We don't ship any positions, they have to be recorded by us.
 """
 
 from __future__ import annotations

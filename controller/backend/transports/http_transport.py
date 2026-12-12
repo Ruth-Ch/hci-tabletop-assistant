@@ -1,14 +1,10 @@
-"""Wi-Fi link: HTTP GET http://<host>/js?json=<url-encoded command>.
+"""
+Wi-Fi link: GET http://<ip>/js?json=<command>
 
-The reviewed firmware's web server is single-threaded. It runs the command,
-then replies with whatever is in its "jsonInfoHttp" buffer. For T:105 that is
-the T:1051 feedback object; for other commands it may be empty or a copy of
-the most recent feedback. The SDK documents HTTP as "control only", so HTTP
-feedback is untrusted until verified against serial (config
-telemetry.http_feedback_verified).
-
-An HTTP 200 reply means the request reached the web server. It does NOT mean
-the arm moved, or finished moving.
+The ESP32 web server handles one request at a time. For T:105 it replies with
+the feedback json, but the sdk calls http "control only", so we don't trust
+http feedback until someone has compared it with usb (toggle in Settings).
+Also a 200 reply only means the server got the request, not that the arm moved.
 """
 
 from __future__ import annotations

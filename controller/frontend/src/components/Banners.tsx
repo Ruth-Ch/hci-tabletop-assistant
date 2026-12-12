@@ -1,3 +1,6 @@
+// the strips under the header (not connected, control off, STOPPED, fault, etc)
+// plus the little toast in the corner after you press something
+
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, Info, OctagonX, PlugZap, ServerCrash, ShieldAlert, Users } from "lucide-react";
 import { useStation, type Notice } from "../hooks/useStation";

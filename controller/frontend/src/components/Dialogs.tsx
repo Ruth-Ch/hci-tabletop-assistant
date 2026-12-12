@@ -1,3 +1,5 @@
+// popups: connection, enable control, acknowledge stop, INIT, shortcut list, diagnostics
+
 import { useEffect, useState } from "react";
 import { Cable, FlaskConical, Wifi } from "lucide-react";
 import { useStation } from "../hooks/useStation";

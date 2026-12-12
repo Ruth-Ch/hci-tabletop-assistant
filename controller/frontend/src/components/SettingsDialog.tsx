@@ -1,3 +1,5 @@
+// settings: display/accessibility stuff, robot limits (with the verified ticks), commissioning checklist
+
 import { useEffect, useState } from "react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";

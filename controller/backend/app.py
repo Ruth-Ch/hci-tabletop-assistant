@@ -1,10 +1,10 @@
-"""Flask API + static server for the accessible RoArm-M3 control station.
+"""
+app.py - flask server, serves the API and the built React app.
 
-Run from the ``controller`` folder:
-    python -m backend.app            # http://127.0.0.1:5050
+From the controller folder:
+    python -m backend.app        -> http://127.0.0.1:5050
 
-The server binds to localhost only by default: anyone who can reach this API
-could move the arm.
+Only listens on localhost on purpose, anyone who can reach this API can move the arm.
 """
 
 from __future__ import annotations

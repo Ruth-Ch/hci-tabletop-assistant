@@ -1,4 +1,4 @@
-// Shapes returned by the Flask API (backend/robot_service.py snapshot()).
+// types for what the api sends back (mostly robot_service.snapshot() on the backend)
 
 export type JointKey = "base" | "shoulder" | "elbow" | "wrist" | "roll" | "gripper";
 export type Joints = Record<JointKey, number>;

@@ -1,19 +1,16 @@
-"""RobotService: the single owner of the arm link and every safety rule.
+"""
+robot_service.py - basically the brain. Owns the link to the arm and decides
+whether a move is allowed.
 
-State model
------------
-* connection: disconnected -> connected -> (lost) ; never moves the arm.
-* control:    physical control must be enabled explicitly after connecting.
-* latch:      STOP or FAULT. While latched, every motion request is refused.
-              Clearing it needs an explicit operator acknowledgement.
-              A fault also disables control; the operator must re-enable it.
-* busy:       at most ONE movement at a time. There is no command queue, so
-              nothing can be "pending" behind a stop. A new move is refused
-              until the previous one is confirmed by feedback or times out.
-
-Every movement is a small, bounded, speed-limited joint goal computed from
-FRESH measured feedback. Receiving a reply to a command is never treated as
-proof that the arm moved; completion is judged only from later feedback.
+Rules it follows:
+- connecting never moves anything, control has to be switched on separately
+- STOP / FAULT is a "latch": once set every move gets refused until someone
+  presses acknowledge. a fault also switches control off
+- one move at a time and no queue (on purpose), so nothing can sneak out
+  after a stop
+- every move is a small step worked out from fresh feedback. we only say
+  "reached" when later feedback shows the arm actually got there, a reply
+  from the arm doesn't mean it moved
 """
 
 from __future__ import annotations
@@ -33,8 +30,10 @@ from .config_store import ConfigStore
 from .safety import SafetyError
 from .transports import HttpTransport, MockTransport, SerialTransport, Transport, TransportError
 
-OWNER_TIMEOUT_S = 10.0
-INIT_TIMEOUT_S = 25.0
+OWNER_TIMEOUT_S = 10.0      # browser tab that stops polling for this long loses control
+INIT_TIMEOUT_S = 25.0       # firmware INIT moves joints one by one, so give it a while
+# wifi drops the odd request, so http gets a few tries before we call it lost.
+# a serial write failing basically means the cable is out
 FAILURES_BEFORE_LOST = {"serial": 1, "http": 3, "simulation": 1}
 
 
@@ -247,6 +246,8 @@ class RobotService:
         self.disconnect("application shutdown")
 
     def tick(self) -> None:
+        # runs every 50ms on the monitor thread (tests call it by hand).
+        # asks for feedback at poll_hz, then checks the owner + the current move
         now = self._clock()
         transport = self.transport
         if transport is not None and self.conn["status"] == "connected" and now >= self._next_poll:
@@ -271,10 +272,13 @@ class RobotService:
             self.owner = None
 
     def _check_busy(self, now: float) -> None:
+        # decides how the current move ended: reached / not confirmed / fault
         b = self.busy
         if not b:
             return
         fresh = self._fresh(now)
+        # feedback going quiet in the middle of a move is bad -> fault + control off.
+        # INIT is the exception since the firmware blocks while it runs
         if not fresh and not b["is_init"]:
             self._finish_busy("fault", "Position feedback stopped during the move")
             self.control_enabled = False
@@ -283,12 +287,15 @@ class RobotService:
             self._error("stale_feedback", "feedback stopped during movement")
             self._emit("fault", outcome="latched", detail="feedback stopped during movement")
             return
+        # only count feedback that arrived AFTER we sent the command
         if fresh and self.feedback_at > b["started"]:
             m = self.motion_cfg()
             if safety.reached(self.feedback.joints, b["target"], math.radians(m["reach_tolerance_deg"]),
                               math.radians(m["gripper_reach_tolerance_deg"]), b["keys"]):
                 self._finish_busy("reached", "Confirmed by measured feedback")
                 return
+        # ran out of time. not a fault (servos can sag a bit under load, or the
+        # gripper is squeezing something), just let the next move through
         if now > b["deadline"]:
             note = "Target not confirmed by feedback before the time limit"
             if b["keys"] == ("gripper",):
@@ -397,8 +404,8 @@ class RobotService:
                    outcome="latched" if not already else "already_latched",
                    detail="a move was in flight" if in_flight else "")
         if send_hold:
-            # Optional (config motion.stop_sends_hold, off by default): ask
-            # every servo to hold its measured position.
+            # optional, off by default (motion.stop_sends_hold): tell every
+            # servo to hold where it is now. hasn't been tried on the real arm yet
             m = self.motion_cfg()
             try:
                 with self._send_lock:
@@ -433,6 +440,9 @@ class RobotService:
             elif not self.transport.feedback_trusted:
                 reason = "Feedback over this link is not verified"
             cfg = self.config.get()
+            # "restricted" = commissioning mode. on the real arm, anything not
+            # verified yet keeps us on the smallest steps and turns off presets/INIT.
+            # simulation is never restricted
             restricted_reasons: list[str] = []
             if self.physical:
                 if not self.commissioning.complete():
@@ -488,8 +498,8 @@ class RobotService:
         cmd_id = next(self._ids)
         with self._send_lock:
             with self._lock:
-                # Re-check under the send lock: a stop that arrived after the
-                # preflight must still win.
+                # check again while holding the send lock - if STOP came in
+                # after the preflight it has to win
                 if self.latch:
                     raise SafetyError("latched", "Stopped - command discarded")
                 if self.busy:
@@ -531,6 +541,8 @@ class RobotService:
         return {"id": cmd_id, "status": "sent", "label": label, "estimated_s": round(estimate, 2)}
 
     def move_cartesian(self, token, direction: str, step_mm: float, method: str = "button") -> dict:
+        # we don't use the firmware's xyz commands (see protocol.py). instead we do
+        # the IK ourselves and send plain joint goals with a speed limit (T:102)
         current = self._preflight(token, "cartesian")
         caps = self.capabilities()
         step = safety.check_step(step_mm, caps["max_cartesian_step_mm"], "mm")
@@ -538,7 +550,7 @@ class RobotService:
         dx, dy, dz = safety.operator_to_robot(direction, step, cfg["operator_frame"]["facing_deg"])
         target, pose = safety.cartesian_target(current, dx, dy, dz)
         safety.check_workspace(pose.x, pose.y, pose.z, cfg["workspace"])
-        # Only base/shoulder/elbow/wrist change; roll and gripper keep their measured values.
+        # only base/shoulder/elbow/wrist change here, roll + gripper stay where they are
         safety.check_joint_limits(target, cfg["joint_limits"], keys=("base", "shoulder", "elbow", "wrist"))
         safety.check_joint_change(current, target, math.radians(cfg["cartesian"]["max_joint_change_deg"]))
         m = cfg["motion"]
@@ -614,9 +626,9 @@ class RobotService:
         current = self._preflight(token, "presets")
         cfg = self.config.get()
         target = {k: float(joints[k]) for k in protocol.JOINT_KEYS}
-        # A position captured right after firmware INIT can report the gripper
-        # at ~3.14 rad, just past the measured closed limit. Pull it inside the
-        # gripper limits (a safe, less-closed value) rather than refuse the move.
+        # right after firmware INIT the gripper reads ~3.14 which is just past our
+        # 3.13 closed limit, so a preset saved then would always get refused.
+        # clamp it inside the limits instead (slightly more open = safe side)
         g_lo, g_hi = cfg["joint_limits"]["gripper"]
         target["gripper"] = min(g_hi, max(g_lo, target["gripper"]))
         safety.check_joint_limits(target, cfg["joint_limits"])

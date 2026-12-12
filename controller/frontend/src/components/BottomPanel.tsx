@@ -1,3 +1,5 @@
+// tabs at the bottom: position table, movement history, research session, saved positions, system
+
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";

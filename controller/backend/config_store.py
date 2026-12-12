@@ -1,12 +1,12 @@
-"""Persistent, validated controller configuration.
+"""
+config_store.py - settings, saved to data/robot_config.json
 
-Values that describe the physical robot carry a ``verified`` flag. A flag is
-only ever set to True by a researcher (Settings panel) after checking the
-value on the real arm. Changing a value without re-confirming it clears the
-flag again. Hardware movement that depends on a section is blocked while its
-flag is False (see RobotService.capabilities).
+Anything about the physical arm has a "verified" flag. It only becomes true when
+one of us ticks it in Settings after checking on the real arm, and editing a
+value flips it back to false. Until things are verified the real arm stays in
+small-step mode (see capabilities() in robot_service).
 
-Nothing in DEFAULTS is a measured physical limit unless its ``source`` says so.
+None of these defaults were measured on our table except the gripper numbers.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ DEFAULTS: dict[str, Any] = {
         "width": 1280,
         "height": 720,
         "jpeg_quality": 80,
-        "model_path": "../yolo11n.pt",
+        "model_path": "models/yolo11n.pt",
         "detect_conf": 0.35,
     },
     "research": {

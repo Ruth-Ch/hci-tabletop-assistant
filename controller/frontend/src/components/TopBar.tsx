@@ -1,3 +1,5 @@
+// header bar: name, the link/control/feedback readouts, tool buttons and the big STOP
+
 import { Activity, Keyboard, LayoutPanelLeft, OctagonX, Settings } from "lucide-react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";

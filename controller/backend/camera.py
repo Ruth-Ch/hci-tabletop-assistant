@@ -1,13 +1,11 @@
-"""Workspace camera: background capture, MJPEG preview, optional YOLO overlay.
+"""
+camera.py - webcam preview with optional YOLO boxes on top
 
-This reuses the approach that worked on our hardware (the former detect_objects.py):
-OpenCV reads single frames (AVFoundation on macOS), the camera is warmed up
-for ~8 s to fix the initially underexposed image, and individual frames are
-passed to YOLO - Ultralytics' own streaming is not used.
-
-Everything runs on its own threads. A camera that fails, hangs or is missing
-never blocks robot control. Detections are display-only: they are never
-connected to robot motion.
+Same approach that ended up working for us on the mac: grab single frames with
+OpenCV (AVFoundation), let it warm up ~8s or the picture comes out dark, then
+give frames to YOLO one at a time instead of using ultralytics' streaming.
+Runs on its own threads so if the camera dies the controller keeps going.
+The boxes are only drawn on the picture, they never move the arm.
 """
 
 from __future__ import annotations

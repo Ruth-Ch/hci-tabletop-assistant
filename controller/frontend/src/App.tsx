@@ -1,3 +1,6 @@
+// main layout: top bar, status strips, then the 3 columns (move | arm view + camera | gripper/wrist/joints)
+// and the tabs at the bottom. also where all the keyboard shortcuts get wired up
+
 import { useMemo, useState } from "react";
 import { useStation } from "./hooks/useStation";
 import { usePreferences } from "./hooks/usePreferences";

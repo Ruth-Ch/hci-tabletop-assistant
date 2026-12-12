@@ -1,3 +1,5 @@
+// research session tab. start a session with an anonymous id, run tasks, log notes, export csv
+
 import { useEffect, useState } from "react";
 import { Download, Flag, NotebookPen, Play, Square, TriangleAlert } from "lucide-react";
 import { useStation } from "../hooks/useStation";

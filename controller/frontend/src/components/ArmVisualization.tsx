@@ -1,13 +1,16 @@
+// the arm drawing. side view + top view, drawn from the firmware's own FK (backend/kinematics.py)
+// so it always matches what the arm reports. measured / simulated / requested are drawn
+// differently and labelled, we never draw a made up position as if it was real
+
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useStation } from "../hooks/useStation";
 import { fmtNum } from "../services/format";
 import type { PoseGeometry } from "../services/types";
 import { Segmented } from "./ui";
+import { PlugZap } from "lucide-react";
 
-// Two orthographic views computed from the firmware's own forward kinematics
-// (backend/kinematics.py). Measured, simulated and requested states are drawn
-// differently and always labelled — nothing fictional is shown as telemetry.
-// All drawing is in "screen" coordinates: side view (reach, −z), top view (−y, −x).
+// everything is drawn in "screen" coords: side view = (reach, -z), top view = (-y, -x)
+// (svg y goes down, and in the top view we want +x pointing up the screen)
 
 type VB = { x: number; y: number; w: number; h: number };
 type Pt = [number, number];
@@ -26,13 +29,17 @@ function followBox(full: VB, center: Pt): VB {
   return { x: center[0] - w / 2, y: center[1] - h / 2, w, h };
 }
 
+// drafting paper: a faint minor line every half step, darker major line every step
 function Grid({ vb, step }: { vb: VB; step: number }) {
+  const minor = step / 2;
   const lines = [];
-  for (let v = Math.ceil(vb.x / step) * step; v <= vb.x + vb.w; v += step) {
-    lines.push(<line key={`v${v}`} x1={v} x2={v} y1={vb.y} y2={vb.y + vb.h} className={v === 0 ? "axis" : "grid"} />);
+  for (let v = Math.ceil(vb.x / minor) * minor; v <= vb.x + vb.w; v += minor) {
+    const cls = v === 0 ? "axis" : v % step === 0 ? "grid" : "grid-minor";
+    lines.push(<line key={`v${v}`} x1={v} x2={v} y1={vb.y} y2={vb.y + vb.h} className={cls} />);
   }
-  for (let v = Math.ceil(vb.y / step) * step; v <= vb.y + vb.h; v += step) {
-    lines.push(<line key={`h${v}`} x1={vb.x} x2={vb.x + vb.w} y1={v} y2={v} className={v === 0 ? "axis" : "grid"} />);
+  for (let v = Math.ceil(vb.y / minor) * minor; v <= vb.y + vb.h; v += minor) {
+    const cls = v === 0 ? "axis" : v % step === 0 ? "grid" : "grid-minor";
+    lines.push(<line key={`h${v}`} x1={vb.x} x2={vb.x + vb.w} y1={v} y2={v} className={cls} />);
   }
   return <g aria-hidden>{lines}</g>;
 }
@@ -52,6 +59,7 @@ function Arm({ points, kind, gripper, k }: { points: Pt[]; kind: "live" | "ghost
   return (
     <g className={`arm arm-${kind}`}>
       <path d={d} className="arm-link" />
+      {kind !== "ghost" && <path d={d} className="arm-core" />}
       {kind !== "ghost" && (
         <g className="jaws">
           <line x1={tx + nx * jaw} y1={ty + ny * jaw} x2={tx + nx * jaw + Math.cos(ang) * len} y2={ty + ny * jaw + Math.sin(ang) * len} />
@@ -78,7 +86,7 @@ function Trail({ points, k }: { points: Pt[]; k: number }) {
   );
 }
 
-/** Remembers where the gripper tip has been, so even small steps are visible. */
+// remembers the last ~80 tip positions so you can see the path, even for small steps
 function useTrail(pose: PoseGeometry | undefined, resetKey: string) {
   const ref = useRef<{ side: Pt[]; top: Pt[] }>({ side: [], top: [] });
   const [, force] = useState(0);
@@ -99,7 +107,7 @@ function useTrail(pose: PoseGeometry | undefined, resetKey: string) {
 }
 
 export function ArmVisualization() {
-  const { state, config } = useStation();
+  const { state, config, startSimulation } = useStation();
   const [follow, setFollow] = useState<"whole" | "follow">("whole");
   const r = state?.robot;
   const t = r?.telemetry;
@@ -153,6 +161,13 @@ export function ArmVisualization() {
       </figcaption>
       <p className="sr-only" aria-live="off">{desc}</p>
       <div className={`viz-views ${zoom ? "zoomed" : ""}`}>
+        {!t && (
+          <div className="viz-empty">
+            <PlugZap size={20} aria-hidden />
+            <p><strong>No arm connected</strong><br />Start the simulation to try the controls, or connect the real arm.</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => startSimulation()}>Start simulation</button>
+          </div>
+        )}
         <svg viewBox={vbStr(sideVB)} role="img" aria-label={`Side view. ${desc}`} preserveAspectRatio="xMidYMid meet" style={{ "--k": kS } as CSSProperties}>
           <Grid vb={sideVB} step={step} />
           {label(sideVB, 0.016, 0.06, zoom ? "SIDE VIEW · 50 mm grid" : "SIDE VIEW", "view-title")}
@@ -164,6 +179,13 @@ export function ArmVisualization() {
               <line x1={sideVB.x} x2={sideVB.x + sideVB.w} y1={-ws.z_max} y2={-ws.z_max} />
             </g>
           )}
+          <defs>
+            <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="10" className="hatch-line" />
+            </pattern>
+          </defs>
+          <rect x={-120} y={134} width={240} height={22} fill="url(#hatch)" className="ground" />
+          <line x1={-120} x2={120} y1={134} y2={134} className="ground-line" />
           <rect x={-34} y={0} width={68} height={126} className="base-column" rx={6} />
           <rect x={-70} y={120} width={140} height={14} className="base-foot" rx={3} />
           <Trail points={trail.side} k={kS} />

@@ -1,3 +1,6 @@
+// the main "move the gripper" panel: arrow pad + raise/lower + x/y/z readout
+// directions are from the operator's seat, backend/safety.py turns them into robot x/y
+
 import type { ReactElement } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsDown, ChevronsUp, Move, UserRound } from "lucide-react";
 import { useStation } from "../hooks/useStation";
@@ -101,7 +104,7 @@ export function CartesianPanel() {
   );
 
   return (
-    <Panel title="Move" icon={<Move size={16} />} className="cartesian"
+    <Panel title="Move" tag="XYZ" icon={<Move size={16} />} className="cartesian"
       actions={<span className="panel-meta">relative to you</span>}>
       <StepPicker kind="cart" unit="mm" />
 

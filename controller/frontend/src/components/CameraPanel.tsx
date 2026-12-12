@@ -1,16 +1,16 @@
+// camera preview. the backend does the capturing, we just show frames from it
+
 import { useEffect, useRef, useState } from "react";
-import { Camera, CameraOff, Expand, ImageDown, RefreshCw, Video } from "lucide-react";
+import { Camera, CameraOff, Expand, ImageDown, RefreshCw } from "lucide-react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";
 import { api } from "../services/api";
 import { Segmented } from "./ui";
 
-/**
- * Fetch one JPEG at a time (at most `fps` per second) instead of holding an
- * MJPEG connection open. Browsers do not reliably close MJPEG <img> streams
- * when the element is removed; leaked streams exhaust the per-host connection
- * limit and starve the state polling, which shows up as "server unreachable".
- */
+// grabs one jpeg at a time instead of an mjpeg stream.
+// we used to use <img src=stream> but chrome doesn't always close the stream when
+// the img gets swapped out, after ~6 of those every other request queues up and
+// the page thinks the server is down ("server unreachable" bug)
 function useFrameLoop(active: boolean, fps = 12) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
@@ -93,7 +93,7 @@ export function CameraPanel() {
     <section className={`panel camera camera-${prefs.cameraSize}`} aria-label="Workspace camera">
       <header className="panel-head" data-shortcuts="off">
         <h2>
-          <span className="panel-icon" aria-hidden><Video size={16} /></span>
+          <span className="panel-tag" aria-hidden>CAM</span>
           Camera
         </h2>
         <span className="panel-meta" role="status"><span className={`dot dot-${tone}`} aria-hidden />{statusText}</span>

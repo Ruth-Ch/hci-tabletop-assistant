@@ -1,3 +1,5 @@
+// saved positions tab - save where the arm is now, rename/delete, import/export, go to one
+
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Download, Navigation, Pencil, Trash2, Upload } from "lucide-react";
 import { useStation } from "../hooks/useStation";

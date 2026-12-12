@@ -1,3 +1,5 @@
+// shared bits: Dialog, MoveButton (the key-cap buttons), Segmented control, Panel
+
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { ControlMethod } from "../services/types";
@@ -77,12 +79,9 @@ export interface MoveButtonProps {
   iconOnly?: boolean;
 }
 
-/**
- * One press = one bounded, server-validated step.
- * With "repeat while held" on, the next step is only requested after the
- * previous one has finished, and repetition ends on release, pointer leave,
- * window blur, tab switch or any error.
- */
+// one press = one small step (the backend checks every one).
+// with "repeat while held" turned on we only ask for the next step after the last
+// one finished, and stop as soon as you let go / leave the button / switch tabs / get an error
 export function MoveButton({ label, hint, icon, shortcut, className = "", blockedReason, repeat, onStep, waitForIdle, children, iconOnly }: MoveButtonProps) {
   const [flash, setFlash] = useState<"" | "sent" | "fail">("");
   const [holding, setHolding] = useState(false);
@@ -203,8 +202,9 @@ export function Segmented<T extends string | number>({ label, value, options, on
 }
 
 // ------------------------------------------------------------------ Panel
-export function Panel({ title, icon, accent, actions, children, className = "", id }: {
+export function Panel({ title, tag, icon, accent, actions, children, className = "", id }: {
   title: string;
+  tag?: string;
   icon?: ReactNode;
   accent?: string;
   actions?: ReactNode;
@@ -217,7 +217,7 @@ export function Panel({ title, icon, accent, actions, children, className = "", 
     <section className={`panel ${className}`} aria-labelledby={hid} data-accent={accent} id={id}>
       <header className="panel-head">
         <h2 id={hid}>
-          {icon && <span className="panel-icon" aria-hidden>{icon}</span>}
+          {tag ? <span className="panel-tag" aria-hidden>{tag}</span> : icon && <span className="panel-icon" aria-hidden>{icon}</span>}
           {title}
         </h2>
         {actions && <div className="panel-actions">{actions}</div>}

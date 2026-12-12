@@ -1,5 +1,7 @@
+// right column: gripper, wrist (tilt/rotate), and the fold-out individual joints panel
+
 import { useState, type ReactElement } from "react";
-import { ChevronsLeftRight, Grip, Hand, Minus, Plus, RotateCw, SlidersHorizontal } from "lucide-react";
+import { ChevronsLeftRight, Grip, Hand, Minus, Plus, RotateCw } from "lucide-react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";
 import { DEG, fmtAngle } from "../services/format";
@@ -30,7 +32,7 @@ export function GripperPanel() {
   const fullReason = reason ?? (restricted ? "Full open/grip unlock after the gripper values are verified; use small steps" : null);
 
   return (
-    <Panel title="Gripper" icon={<Hand size={16} />} className="gripper"
+    <Panel title="Gripper" tag="J6" icon={<Hand size={16} />} className="gripper"
       actions={<span className="panel-meta mono">{pct === null ? "—" : `${Math.max(0, Math.min(100, pct))}% closed`}</span>}>
       <div className="grip-main">
         <MoveButton className="tool-btn" label="Open gripper" hint="Open the jaws fully" icon={<ChevronsLeftRight size={20} />} shortcut="O"
@@ -109,7 +111,7 @@ export function WristPanel() {
     </MoveButton>
   );
   return (
-    <Panel title="Wrist" icon={<RotateCw size={16} />} className="wrist" actions={<span className="panel-meta mono">{step}° steps</span>}>
+    <Panel title="Wrist" tag="J4·J5" icon={<RotateCw size={16} />} className="wrist" actions={<span className="panel-meta mono">{step}° steps</span>}>
       <div className="wrist-group" role="group" aria-labelledby="tilt-h">
         <div className="group-head">
           <h3 id="tilt-h">Tilt</h3>
@@ -156,7 +158,7 @@ export function JointWorkspace() {
     <details className="panel joints">
       <summary className="panel-head">
         <h2>
-          <span className="panel-icon" aria-hidden><SlidersHorizontal size={16} /></span>
+          <span className="panel-tag" aria-hidden>J1–J5</span>
           Individual joints
         </h2>
         <span className="panel-meta">advanced</span>

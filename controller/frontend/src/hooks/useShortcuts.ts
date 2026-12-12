@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
 
-// Single-key shortcuts (no chords, so nobody has to press two keys at once).
-// Shortcuts never fire while the user is typing in a field, using a widget
-// that needs the arrow keys, or working inside a dialog/settings panel.
-// Holding a key down does NOT repeat movement: auto-repeat events are ignored.
+// keyboard shortcuts. all single keys (nobody should have to hold two keys at once).
+// they're ignored while typing in a field, inside dialogs/settings, or in widgets that
+// use the arrow keys themselves. holding a key down doesn't repeat moves (e.repeat is ignored)
 
 export interface Shortcut {
   id: string;

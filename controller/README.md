@@ -71,7 +71,7 @@ cd ..
 ```
 
 Optional object‑detection overlay: `pip install ultralytics` (the model file
-`yolo11n.pt` in the repository root is used by default).
+`controller/models/yolo11n.pt` is used by default, downloaded if missing).
 
 USB serial driver: if no port appears, install the CP210x/CH340 driver linked
 from the Waveshare RoArm‑M3 wiki.

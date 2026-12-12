@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePreferences } from "./usePreferences";
 
-// Screen-reader announcements via two live regions (polite + assertive),
-// plus optional spoken announcements using the browser's speech synthesis.
+// screen reader announcements. two hidden live regions (polite + assertive),
+// and if "spoken announcements" is on in settings we also read it out loud
 
 type Priority = "polite" | "assertive";
 interface Ctx {

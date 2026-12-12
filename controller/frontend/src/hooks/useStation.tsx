@@ -1,3 +1,6 @@
+// talks to the backend: polls /api/state, keeps the control token, and has all the
+// move / stop actions the buttons call. most components just useStation()
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, clientId, getToken, onTokenChange } from "../services/api";
 import type { AppState, Config, ControlMethod, Direction, JointKey } from "../services/types";
@@ -84,6 +87,7 @@ export function StationProvider({ children, pollMs = POLL_MS }: { children: Reac
     let timer: number;
     const loop = async () => {
       await refresh();
+      // poll faster while the arm is moving so the drawing looks smooth
       const moving = !!stateRef.current?.robot.busy;
       if (alive) timer = window.setTimeout(loop, !stateRef.current ? 1000 : moving ? Math.min(pollMs, 80) : pollMs);
     };
@@ -107,7 +111,7 @@ export function StationProvider({ children, pollMs = POLL_MS }: { children: Reac
     [setNotice],
   );
 
-  // Claim control automatically only when nobody else holds it.
+  // grab control automatically, but only if no other tab has it
   useEffect(() => {
     if (!state || token) return;
     const owner = state.robot.owner;

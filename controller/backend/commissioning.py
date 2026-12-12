@@ -1,9 +1,8 @@
-"""Supervised hardware commissioning checklist.
+"""
+commissioning.py - the checklist we go through before the real arm is allowed to move.
 
-Physical control cannot be enabled until every required item is ticked by a
-named researcher. Ticks are stored with initials and a timestamp so the team
-has a record of who checked what. Nothing here is checked automatically
-except where an item says so.
+The 4 "safety" items unlock small steps only, finishing everything unlocks
+normal use. Each tick is saved with initials + time so we know who checked what.
 """
 
 from __future__ import annotations

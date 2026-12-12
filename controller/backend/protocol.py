@@ -1,30 +1,24 @@
-"""RoArm-M3 JSON protocol: command builders, outgoing-command guard, feedback parsing.
+"""
+protocol.py - the JSON commands we send to the RoArm-M3
 
-Everything here was checked against two sources:
+We went through the firmware source (EffectsMachine/roarm-m3 on github) and the
+waveshare python sdk to work out what each "T" command really does. Our arm's
+firmware might not match that source exactly so still double check on the arm.
 
-* the public RoArm-M3 firmware source (github.com/EffectsMachine/roarm-m3,
-  files json_cmd.h, uart_ctrl.h, RoArm-M3_module.h, http_server.h), and
-* the official Python SDK (github.com/waveshareteam/waveshare_roarm_sdk).
-
-The firmware installed on *your* arm may differ from that source. Every
-behaviour below must still be confirmed during supervised commissioning.
-
-Only a small allow-listed subset of commands can ever leave this application.
-Commands that are deliberately NOT used, and why:
-
-* T:0     "emergency stop" - releases torque on ALL servos for 10 s, then
-          re-enables it. The arm drops. It is not a hold-in-place stop.
-          Any JSON without a "T" key is also read as T:0 by the firmware.
-* T:999   only clears a flag that the reviewed firmware never reads.
-* T:1041  direct Cartesian goal - servos move at unlimited speed.
-* T:104   blocking Cartesian interpolation; depends on hidden firmware state
-          (stale roll "lastR") that can cause a sudden wrist-roll jump.
-* T:123   continuous press-and-hold motion that only stops when a separate
-          "stop" message arrives. Used by the manufacturer web page; a lost
-          release event keeps the joint moving to its limit.
-* T:210   torque off - the arm drops.
-* T:112, T:107, T:108, T:109, T:502, T:503, T:5xx/6xx/4xx - servo
-          calibration, PID, torque, Wi-Fi and flash settings.
+Only 5 commands are ever allowed out (ALLOWED_COMMANDS). Stuff we purposely
+don't send:
+  T:0     "emergency stop" - actually turns torque OFF on every servo for 10s,
+          so the arm drops. Also a json with no "T" gets treated as T:0 by the
+          firmware, which is why guard() insists on an int T.
+  T:999   only clears a flag that nothing reads
+  T:1041  direct xyz move, servos run at full speed
+  T:104   xyz move that blocks the firmware and can snap the wrist roll
+          (it starts from a stale lastR value)
+  T:123   the press-and-hold mode the waveshare web page uses. if the "stop"
+          message gets lost the joint just keeps going -> our best guess for
+          the big rotation we saw
+  T:210   torque off, arm drops
+  plus all the PID / servo calibration / wifi / flash commands
 """
 
 from __future__ import annotations
@@ -101,9 +95,8 @@ def _finite(name: str, value: Any) -> float:
 
 
 def _speed(spd: Any, acc: Any) -> tuple[int, int]:
-    # For the ST-series bus servos a speed or acceleration of 0 means
-    # "no limit" (SDK convention, firmware passes the value straight to
-    # SCServo WritePosEx). We never send 0.
+    # careful: for these servos speed 0 / acc 0 means NO limit (full speed).
+    # the old arm.py sent spd 0 for the gripper. we never send 0
     if isinstance(spd, bool) or not isinstance(spd, int) or not 1 <= spd <= 4096:
         raise ProtocolError("spd must be an integer from 1 to 4096 steps/s (0 means unlimited)")
     if isinstance(acc, bool) or not isinstance(acc, int) or not 1 <= acc <= 254:
@@ -158,7 +151,7 @@ def guard(cmd: dict) -> str:
     if not isinstance(cmd, dict):
         raise ProtocolError("command must be a JSON object")
     t = cmd.get("T")
-    # A missing/zero "T" is interpreted by the firmware as T:0 (torque release).
+    # no "T" (or T:0) = the firmware's torque-off "e-stop", arm drops. never let that out
     if isinstance(t, bool) or not isinstance(t, int):
         raise ProtocolError("command must contain an integer 'T'")
     if t not in ALLOWED_COMMANDS:

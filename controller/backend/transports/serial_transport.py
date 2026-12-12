@@ -1,13 +1,11 @@
-"""USB serial link to the RoArm-M3 (115200 baud, newline-terminated JSON).
+"""
+USB serial link. 115200 baud, one JSON per line.
 
-The reviewed firmware streams a T:1051 feedback line on every loop when its
-InfoPrint setting is 2 (the source default) and also answers explicit T:105
-requests. A background thread reads every line; any valid T:1051 line updates
-telemetry with the time it was received.
+In the source firmware (InfoPrint = 2) the arm prints a T:1051 feedback line
+every loop and also answers T:105, so a background thread just reads every line.
 
-Like Waveshare's own SDK, DTR/RTS are held low so that opening the port does
-not reset the ESP32 (a reset re-runs the firmware boot sequence, which MOVES
-the arm to its initial pose).
+DTR/RTS are held low when opening the port, same as waveshare's sdk, because
+resetting the ESP32 reruns its boot routine and that MOVES the arm.
 """
 
 from __future__ import annotations
