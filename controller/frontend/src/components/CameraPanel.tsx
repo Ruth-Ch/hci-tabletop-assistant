@@ -135,20 +135,29 @@ export function CameraPanel() {
         <div className="camera-toolbar" data-shortcuts="off">
           <Segmented label="Preview size" size="sm" value={prefs.cameraSize} onChange={(v) => set("cameraSize", v)}
             options={[{ value: "s", label: "S" }, { value: "m", label: "M" }, { value: "l", label: "L" }]} />
-          <label className="switch">
+          {/* the main switch. boxes / confidence are just options for how it's drawn,
+              so they only show up once detection is actually on */}
+          <label className="switch switch-main">
             <input type="checkbox" checked={!!cam?.overlay.detections} onChange={(e) => overlay({ detections: e.target.checked })} />
-            <span>Detections</span>
-          </label>
-          <label className="switch">
-            <input type="checkbox" checked={!!cam?.overlay.boxes} disabled={!cam?.overlay.detections} onChange={(e) => overlay({ boxes: e.target.checked })} />
-            <span>Boxes</span>
-          </label>
-          <label className="switch">
-            <input type="checkbox" checked={!!cam?.overlay.confidence} disabled={!cam?.overlay.detections} onChange={(e) => overlay({ confidence: e.target.checked })} />
-            <span>Confidence</span>
+            <span>Detect objects</span>
           </label>
           {cam?.overlay.detections && (
-            <span className="muted small">{cam.detector.status === "loading" ? "Loading model…" : cam.detector.status === "error" ? cam.detector.error : `${cam.detector.count} objects`}</span>
+            <>
+              <label className="switch">
+                <input type="checkbox" checked={!!cam.overlay.boxes} onChange={(e) => overlay({ boxes: e.target.checked })} />
+                <span>Boxes</span>
+              </label>
+              <label className="switch">
+                <input type="checkbox" checked={!!cam.overlay.confidence} disabled={!cam.overlay.boxes} onChange={(e) => overlay({ confidence: e.target.checked })} />
+                <span>Confidence %</span>
+              </label>
+              <span className={`det-status det-${cam.detector.status}`} role="status">
+                {cam.detector.status === "loading" ? "Loading model…"
+                  : cam.detector.status === "error" ? cam.detector.error
+                  : cam.status !== "live" ? "Start the camera to detect"
+                  : `${cam.detector.count} object${cam.detector.count === 1 ? "" : "s"}`}
+              </span>
+            </>
           )}
           <span className="spacer" />
           <button type="button" className="icon-btn sm" disabled={cam?.status !== "live"} aria-label="Save screenshot" title="Save screenshot"

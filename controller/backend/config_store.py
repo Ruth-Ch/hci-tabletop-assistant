@@ -275,6 +275,9 @@ class ConfigStore:
                 continue
             merged = copy.deepcopy(default)
             merged.update(stored[name])
+            # old saved settings pointed at the model in the repo root, it lives in models/ now
+            if name == "camera" and merged.get("model_path") == "../yolo11n.pt":
+                merged["model_path"] = "models/yolo11n.pt"
             try:
                 self._data[name] = validate_section(name, merged)
             except (ConfigError, KeyError) as exc:

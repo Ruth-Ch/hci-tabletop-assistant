@@ -181,17 +181,28 @@ class CameraManager:
             self.overlay["detections"] = bool(detections)
             if detections:
                 self._start_detector()
+            elif self.detector:
+                self.detector.detections = []   # so old boxes don't flash up next time
+
+    @staticmethod
+    def _find_model(path: str) -> str:
+        # look for the weights in a few places. older saved settings still say
+        # "../yolo11n.pt" from before we moved it into controller/models
+        here = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+        candidates = [path] if os.path.isabs(path) else [os.path.join(here, path)]
+        candidates.append(os.path.join(here, "models", os.path.basename(path)))
+        for c in candidates:
+            if os.path.isfile(c):
+                return os.path.normpath(c)
+        # not on disk -> ultralytics downloads it by name (needs internet once)
+        return os.path.basename(path)
 
     def _start_detector(self) -> None:
         cfg = self.config.section("camera")
-        if self.detector is None:
-            path = cfg["model_path"]
-            if not os.path.isabs(path):
-                path = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", path))
-            if not os.path.exists(path):
-                # Let Ultralytics fetch a known model by name (needs internet once).
-                path = os.path.basename(path)
-            self.detector = Detector(path, cfg["detect_conf"])
+        # make a new detector if there isn't one yet, or the last one failed
+        # (so turning detection off and on again actually retries)
+        if self.detector is None or self.detector.status == "error":
+            self.detector = Detector(self._find_model(cfg["model_path"]), cfg["detect_conf"])
         if self._det_thread and self._det_thread.is_alive():
             return
         self._det_thread = threading.Thread(target=self._detect_loop, name="detector", daemon=True)
