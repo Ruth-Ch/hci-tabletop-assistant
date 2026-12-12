@@ -1,13 +1,11 @@
-"""Workspace camera: background capture, MJPEG preview, optional YOLO overlay.
+"""
+camera.py - webcam preview with optional YOLO boxes on top
 
-This reuses the approach that worked on our hardware (the former detect_objects.py):
-OpenCV reads single frames (AVFoundation on macOS), the camera is warmed up
-for ~8 s to fix the initially underexposed image, and individual frames are
-passed to YOLO - Ultralytics' own streaming is not used.
-
-Everything runs on its own threads. A camera that fails, hangs or is missing
-never blocks robot control. Detections are display-only: they are never
-connected to robot motion.
+Same approach that ended up working for us on the mac: grab single frames with
+OpenCV (AVFoundation), let it warm up ~8s or the picture comes out dark, then
+give frames to YOLO one at a time instead of using ultralytics' streaming.
+Runs on its own threads so if the camera dies the controller keeps going.
+The boxes are only drawn on the picture, they never move the arm.
 """
 
 from __future__ import annotations
@@ -36,6 +34,15 @@ def _backend_flag(name: str):
         return cv2.CAP_ANY
     return {"avfoundation": cv2.CAP_AVFOUNDATION, "dshow": cv2.CAP_DSHOW,
             "msmf": cv2.CAP_MSMF, "any": cv2.CAP_ANY}[name]
+
+
+def label_band(box_top: int, text_h: int) -> tuple[int, int]:
+    # label normally sits above the box. if the box touches the top of the picture
+    # there's no room, so put it just inside the box instead (used to get cut off)
+    h = text_h + 10
+    if box_top - h >= 0:
+        return box_top - h, box_top
+    return box_top, box_top + h
 
 
 class Detector:
@@ -183,17 +190,28 @@ class CameraManager:
             self.overlay["detections"] = bool(detections)
             if detections:
                 self._start_detector()
+            elif self.detector:
+                self.detector.detections = []   # so old boxes don't flash up next time
+
+    @staticmethod
+    def _find_model(path: str) -> str:
+        # look for the weights in a few places. older saved settings still say
+        # "../yolo11n.pt" from before we moved it into controller/models
+        here = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+        candidates = [path] if os.path.isabs(path) else [os.path.join(here, path)]
+        candidates.append(os.path.join(here, "models", os.path.basename(path)))
+        for c in candidates:
+            if os.path.isfile(c):
+                return os.path.normpath(c)
+        # not on disk -> ultralytics downloads it by name (needs internet once)
+        return os.path.basename(path)
 
     def _start_detector(self) -> None:
         cfg = self.config.section("camera")
-        if self.detector is None:
-            path = cfg["model_path"]
-            if not os.path.isabs(path):
-                path = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", path))
-            if not os.path.exists(path):
-                # Let Ultralytics fetch a known model by name (needs internet once).
-                path = os.path.basename(path)
-            self.detector = Detector(path, cfg["detect_conf"])
+        # make a new detector if there isn't one yet, or the last one failed
+        # (so turning detection off and on again actually retries)
+        if self.detector is None or self.detector.status == "error":
+            self.detector = Detector(self._find_model(cfg["model_path"]), cfg["detect_conf"])
         if self._det_thread and self._det_thread.is_alive():
             return
         self._det_thread = threading.Thread(target=self._detect_loop, name="detector", daemon=True)
@@ -221,8 +239,9 @@ class CameraManager:
             cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 200, 255), 2)
             label = d["label"] + (f" {d['confidence']:.0%}" if self.overlay["confidence"] else "")
             (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
-            cv2.rectangle(frame, (x1, max(0, y1 - th - 10)), (x1 + tw + 8, y1), (0, 200, 255), -1)
-            cv2.putText(frame, label, (x1 + 4, y1 - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
+            top, bottom = label_band(y1, th)
+            cv2.rectangle(frame, (x1, top), (x1 + tw + 8, bottom), (0, 200, 255), -1)
+            cv2.putText(frame, label, (x1 + 4, bottom - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
         return frame
 
     def jpeg(self) -> bytes | None:

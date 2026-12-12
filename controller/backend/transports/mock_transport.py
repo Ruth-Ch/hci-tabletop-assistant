@@ -1,12 +1,7 @@
-"""Simulated RoArm-M3 for development, demonstrations and automated tests.
-
-The simulation applies the same commands the real arm receives (T:100, T:101,
-T:102, T:106) and moves each joint toward its goal at the commanded servo
-speed. Feedback is produced with the firmware's own forward kinematics, so the
-visualisation and Cartesian logic behave like the real link.
-
-It is a model, not a measurement: the UI labels everything from this
-transport as SIMULATED.
+"""
+Fake arm for testing and demos. Takes the same commands as the real one, moves
+each joint toward its goal at the servo speed and reports feedback using the
+firmware FK. Everything coming from here shows as SIMULATED in the UI.
 """
 
 from __future__ import annotations
@@ -62,6 +57,8 @@ class MockTransport(Transport):
         self.is_open = False
 
     def _advance(self) -> None:
+        # move every joint toward its goal by speed * time since last call
+        # (instant=True in tests just teleports to the goal)
         now = self._clock()
         dt = max(0.0, now - self._last)
         self._last = now

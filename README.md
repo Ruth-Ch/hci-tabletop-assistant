@@ -33,21 +33,12 @@ Installation, launch commands for macOS and Windows, usage and limitations:
 |---|---|
 | `controller/` | The accessible control station (Flask backend, React frontend, tests, docs) |
 | `controller/docs/` | Safety & commissioning, firmware/protocol notes, research method & data dictionary |
-| `arm.py`, `config.py` | Small legacy USB command-line tool for quick diagnostics, e.g. `python arm.py --where` (needs `pyserial`, included in `controller/requirements.txt`) |
-| `yolo11n.pt` | Pretrained YOLO model for the controller's optional detection overlay (git‑ignored; downloaded automatically if missing) |
-
-### `arm.py` — read before running
-
-It talks to the arm directly and bypasses every safety mechanism in the
-controller: it sends the gripper at unlimited servo speed, `limp` turns motor
-torque off (the arm drops), and `raw` sends any JSON unvalidated (details in
-The read-only `python arm.py --where` is the safe use. **Never run it while the
-controller is connected**, and close it before starting the controller.
+| `controller/models/` | YOLO weights for the camera's optional detection overlay (git‑ignored) |
 
 ### Removed in the re‑scope
 
 The autonomous pipeline (`calibrate.py`, `pick_and_place.py`,
 `detect_objects.py`, its step-by-step guide and `requirements.txt`) and the
 earlier experiments (`calibration_demo.py`, `camera_test.py`, `live_test.py`,
-`collect_photos.py`, `train.py`) were removed. All of them remain in git
+`collect_photos.py`, `train.py`), and later the `arm.py` command-line tool, were removed. All of them remain in git
 history; `git show 77a293a:pick_and_place.py` prints the last version.

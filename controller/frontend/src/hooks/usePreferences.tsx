@@ -1,3 +1,5 @@
+// display preferences (text size, theme, motion, layout...) saved in localStorage per browser
+
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export interface Preferences {
@@ -18,7 +20,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFS: Preferences = {
   textScale: 1,
-  theme: "dark",
+  theme: "light",
   highContrast: false,
   reducedMotion: "system",
   audio: false,
@@ -32,7 +34,8 @@ export const DEFAULT_PREFS: Preferences = {
   cameraSize: "m",
 };
 
-const KEY = "roarm-station-prefs-v1";
+// bumped to v2 when the default theme changed, so old saved prefs dont override it
+const KEY = "roarm-station-prefs-v2";
 
 function load(): Preferences {
   try {

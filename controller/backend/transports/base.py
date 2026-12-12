@@ -1,9 +1,9 @@
-"""Transport interface shared by the serial, HTTP and simulated arm links.
+"""
+Base class for the 3 ways of talking to the arm (serial, http, simulation).
 
-A transport only moves bytes. It never decides whether a movement is safe;
-RobotService does that before calling ``send``. Every transport runs the
-protocol guard on each outgoing command, so a command outside the allow-list
-can never be transmitted even if a caller makes a mistake.
+A transport only moves bytes around, robot_service is what decides if a move
+is ok. Every send goes through protocol.guard() first so nothing weird goes out
+even if someone calls send() wrong.
 """
 
 from __future__ import annotations

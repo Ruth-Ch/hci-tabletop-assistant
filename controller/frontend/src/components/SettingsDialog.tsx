@@ -1,3 +1,5 @@
+// settings: display/accessibility stuff, robot limits (with the verified ticks), commissioning checklist
+
 import { useEffect, useState } from "react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";
@@ -71,7 +73,7 @@ const SECTIONS: { name: keyof Config; title: string; help: string; fields: Field
   },
   {
     name: "joint_limits", title: "Joint limits (degrees)",
-    help: "Check each limit by jogging slowly near it. The firmware's own clamps are wider than what is safe on a crowded table.",
+    help: "Jog slowly up to each limit to check it. The firmware allows more than is safe on our table.",
     fields: [
       ...["base", "shoulder", "elbow", "wrist", "roll"].map((k) => ({ key: k, label: k, kind: "deg" as const })),
       { key: "gripper", label: "gripper (min, max rad)", kind: "radpair" as const },
@@ -85,12 +87,12 @@ const SECTIONS: { name: keyof Config; title: string; help: string; fields: Field
   },
   {
     name: "operator_frame", title: "Operator viewpoint and directions",
-    help: "Where the person using the controls sits. Then press each direction once at the smallest step and confirm it moves the way its label says.",
+    help: "Where the person using the controls sits. Then try each direction once at the smallest step and check it goes the right way.",
     fields: [{ key: "facing_deg", label: "operator position", kind: "facing" }, { key: "tilt_down_sign", label: "'tilt down' sends wrist", kind: "sign" }, { key: "roll_cw_sign", label: "'clockwise' sends roll", kind: "sign" }],
   },
   {
     name: "motion", title: "Servo speed (conservative software settings)",
-    help: "Speed in servo steps/s (4096 per turn; 150 ≈ 13°/s). Acceleration in 100 steps/s². Zero is not allowed: for these servos it means unlimited.",
+    help: "Steps/s, 4096 per turn (150 is about 13°/s). Acceleration is in 100 steps/s². 0 isn't allowed, on these servos it means unlimited.",
     fields: [{ key: "joint_speed", label: "joint speed", kind: "int" }, { key: "joint_acc", label: "joint acc", kind: "int" }, { key: "gripper_speed", label: "gripper speed", kind: "int" },
       { key: "gripper_acc", label: "gripper acc", kind: "int" }, { key: "reach_tolerance_deg", label: "reached within", unit: "°", kind: "num" },
       { key: "timeout_margin_s", label: "timeout margin", unit: "s", kind: "num" }, { key: "stop_sends_hold", label: "STOP also sends 'hold current position' (unverified)", kind: "bool" }],
@@ -204,11 +206,11 @@ function LimitSettings({ openInit }: { openInit: () => void }) {
   return (
     <div className="limits" data-shortcuts="off">
       {locked && <p className="blocked-note">Disable physical control to edit robot settings.</p>}
-      <p className="fine-print">Changing a value clears its "verified" mark until you confirm it again. No values here were measured on your table except the gripper numbers your team recorded.</p>
+      <p className="fine-print">Editing a value un-ticks "verified" until you check it again. Only the gripper numbers were actually measured.</p>
       {SECTIONS.map((s) => <SectionForm key={s.name} def={s} config={config} />)}
       <div className="callout">
         <strong>Firmware initial position</strong>
-        <p>Runs the firmware INIT routine. Available only after commissioning is complete.</p>
+        <p>Runs the firmware INIT. Unlocks once commissioning is done.</p>
         <button type="button" className="btn" onClick={openInit}>Move to initial position…</button>
       </div>
     </div>
@@ -223,7 +225,7 @@ function CommissioningSettings() {
   if (!com) return null;
   return (
     <div className="commissioning" data-shortcuts="off">
-      <p>Work through this list together, with the arm powered and supervised. The <strong>safety</strong> items unlock commissioning mode (smallest steps only); all items unlock normal operation.</p>
+      <p>Go through this together with the arm on and someone at the power switch. The <strong>safety</strong> items unlock small steps, finishing the whole list unlocks normal use.</p>
       <div className="form-row">
         <label className="field field-narrow"><span>Your initials</span><input value={initials} onChange={(e) => setInitials(e.target.value)} maxLength={8} /></label>
         <label className="field"><span>Firmware version (from the arm's screen at power‑on)</span><input value={fw} onChange={(e) => setFw(e.target.value)} maxLength={80} /></label>
@@ -236,14 +238,14 @@ function CommissioningSettings() {
               <input type="checkbox" checked={i.checked} onChange={(e) => run(e.target.checked ? "Item ticked" : "Item cleared", () => api.post("/api/commissioning/item", { id: i.id, checked: e.target.checked, initials }), { quiet: true })} />
               <span>
                 <span className={`tag ${i.category === "safety" ? "tag-bad" : ""}`}>{i.category}</span> {i.text}
-                {i.checked && <small className="muted"> — {i.by}, {fmtTime(i.at)}</small>}
+                {i.checked && <small className="muted"> ({i.by}, {fmtTime(i.at)})</small>}
               </span>
             </label>
           </li>
         ))}
       </ol>
       <div className="row-btns">
-        <span className={`tag ${com.complete ? "tag-ok" : "tag-warn"}`}>{com.complete ? "Commissioning complete" : com.safety_complete ? "Safety items done — commissioning mode" : "Not started"}</span>
+        <span className={`tag ${com.complete ? "tag-ok" : "tag-warn"}`}>{com.complete ? "Commissioning complete" : com.safety_complete ? "Safety items done, commissioning mode" : "Not started"}</span>
         <span className="spacer" />
         <button className="btn" type="button" onClick={() => run("Checklist reset", () => api.post("/api/commissioning/reset", {}))}>Reset checklist</button>
       </div>

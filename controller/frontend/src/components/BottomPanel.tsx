@@ -1,20 +1,32 @@
+// the Review drawer: history, research session setup/export, saved positions, position table, system.
+// stuff you look at between moves, kept out of the way while operating
+
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useStation } from "../hooks/useStation";
 import { usePreferences } from "../hooks/usePreferences";
 import { fmtAngle, fmtNum, fmtTime, OUTCOME_TEXT } from "../services/format";
 import { SessionPanel } from "./SessionPanel";
 import { PresetsPanel } from "./PresetsPanel";
+import { Dialog } from "./ui";
 
 const TABS = [
-  { id: "position", label: "Position" },
-  { id: "history", label: "Movement history" },
+  { id: "history", label: "History" },
   { id: "session", label: "Research session" },
   { id: "presets", label: "Saved positions" },
+  { id: "position", label: "Position" },
   { id: "system", label: "System" },
 ] as const;
-type TabId = (typeof TABS)[number]["id"];
+export type TabId = (typeof TABS)[number]["id"];
 
-export function BottomPanel({ initial = "position" as TabId }) {
+export function ReviewDrawer({ onClose, initial = "history" }: { onClose: () => void; initial?: TabId }) {
+  return (
+    <Dialog title="Review" onClose={onClose} variant="drawer">
+      <BottomPanel initial={initial} />
+    </Dialog>
+  );
+}
+
+export function BottomPanel({ initial = "history" as TabId }) {
   const [tab, setTab] = useState<TabId>(initial);
   const base = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -91,7 +103,7 @@ function PositionTab() {
           })}
         </tbody>
       </table>
-      <p className="fine-print">Feedback age {fmtNum((t.age_s ?? 0) * 1000, 0)} ms · {state!.robot.feedback_count} updates · "Last requested" is what was asked for, not proof it was reached.</p>
+      <p className="fine-print">Feedback {fmtNum((t.age_s ?? 0) * 1000, 0)} ms old · {state!.robot.feedback_count} updates</p>
     </div>
   );
 }
@@ -125,7 +137,7 @@ function SystemTab() {
   const caps = r.capabilities;
   const items: [string, string][] = [
     ["Connection", `${r.connection.status}${r.connection.kind ? ` (${r.connection.kind})` : ""}`],
-    ["Physical control", r.control_enabled ? (caps.restricted ? "enabled — restricted" : "enabled") : "disabled"],
+    ["Physical control", r.control_enabled ? (caps.restricted ? "enabled, restricted" : "enabled") : "disabled"],
     ["Latched", r.latch ? `${r.latch.kind}: ${r.latch.reason}` : "no"],
     ["Feedback", r.telemetry ? `${r.telemetry.fresh ? "fresh" : "STALE"}, ${r.telemetry.trusted ? "trusted" : "UNVERIFIED link"}` : "none"],
     ["Kinematics check", r.kinematics_check.ok === null ? "—" : r.kinematics_check.ok ? `OK (${r.kinematics_check.error_mm} mm)` : `MISMATCH (${r.kinematics_check.error_mm} mm)`],
@@ -148,7 +160,7 @@ function SystemTab() {
           {(["cartesian", "joint", "gripper", "presets", "init"] as const).map((k) => (
             <li key={k} className={caps[k].allowed ? "ok" : "no"}>
               <span aria-hidden>{caps[k].allowed ? "✓" : "✕"}</span> <strong>{k}</strong>
-              {caps[k].allowed ? " — allowed" : ` — ${caps[k].reason}`}
+              {caps[k].allowed ? ": allowed" : `: ${caps[k].reason}`}
             </li>
           ))}
         </ul>

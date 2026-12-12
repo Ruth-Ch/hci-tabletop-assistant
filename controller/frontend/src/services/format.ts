@@ -1,3 +1,5 @@
+// small formatting helpers for numbers, angles and times
+
 export const DEG = 180 / Math.PI;
 
 export function fmtNum(v: number | null | undefined, digits = 1): string {

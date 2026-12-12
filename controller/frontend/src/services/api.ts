@@ -1,5 +1,6 @@
-// Thin client for the Flask API. Every browser tab is its own "console":
-// only the console holding the control token may send movement requests.
+// wrapper around fetch for the flask api.
+// each browser tab counts as its own "console" and only the one holding the
+// control token is allowed to send moves (any tab can press STOP though)
 
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) {

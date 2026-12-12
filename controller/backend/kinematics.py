@@ -1,18 +1,12 @@
-"""Forward/inverse kinematics ported line-by-line from the RoArm-M3 firmware.
-
-Source: RoArm-M3_config.h (link lengths) and RoArm-M3_module.h
+"""
+kinematics.py - forward + inverse kinematics, ported from the firmware C code
 (RoArmM3_computePosbyJointRad, RoArmM3_baseCoordinateCtrl, simpleLinkageIkRad)
-in github.com/EffectsMachine/roarm-m3.
 
-Coordinate frame used by the firmware (and by this module):
-  +x  forward from the base, +y  to the arm's LEFT, +z  up, millimetres.
-  z = 0 is the height of the SHOULDER axis, not the table. The table surface
-  is below z = 0 and must be measured during commissioning.
+Frame: +x forward from the base, +y to the arm's left, +z up, all in mm.
+Careful: z = 0 is the SHOULDER height, not the table. The table is below 0.
 
-These constants describe the default gripper end-effector of the public
-firmware. If the installed firmware uses different values, the live
-cross-check in RobotService (our FK of the measured joints vs. the x/y/z the
-firmware reports) fails and Cartesian control is disabled automatically.
+robot_service compares our FK with the x/y/z the firmware reports. If they
+don't match (different firmware or gripper length) the xyz buttons turn off.
 """
 
 from __future__ import annotations
@@ -110,8 +104,8 @@ def inverse(x: float, y: float, z: float, tilt: float) -> dict[str, float] | Non
     delta_y = -lE * math.sin(alpha)
     distance = math.hypot(x, y)
     if distance - delta_x <= 1e-6:
-        # The wrist centre would lie on/behind the base axis. The firmware
-        # silently clamps it to the axis and moves somewhere else; we refuse.
+        # wrist centre would end up on/behind the base axis. the firmware quietly
+        # clamps it and goes somewhere else, we'd rather just say no
         return None
     ratio = (distance - delta_x) / distance
     beta_x, beta_y = x * ratio, y * ratio

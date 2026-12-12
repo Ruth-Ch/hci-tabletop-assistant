@@ -1,4 +1,4 @@
-"""Pure safety checks used by RobotService. No I/O, easy to unit-test."""
+"""safety.py - the checking functions. no I/O in here so they're easy to test."""
 
 from __future__ import annotations
 
@@ -32,6 +32,8 @@ def operator_to_robot(direction: str, step_mm: float, facing_deg: float) -> tupl
         return 0.0, 0.0, step_mm
     if direction == "down":
         return 0.0, 0.0, -step_mm
+    # forward = the way the operator is facing, left = forward rotated 90deg
+    # counter-clockwise (seen from above, since +y is the arm's left)
     th = math.radians(facing_deg)
     fwd = (math.cos(th), math.sin(th))
     left = (-math.sin(th), math.cos(th))
@@ -94,6 +96,7 @@ def check_joint_change(current: dict[str, float], target: dict[str, float], max_
 
 def cartesian_target(current: dict[str, float], dx: float, dy: float, dz: float) -> tuple[dict[str, float], kinematics.Pose]:
     """Joint target for a small straight-line offset that keeps tilt, roll and gripper."""
+    # keep the same pitch (tilt) so the gripper doesn't change angle while it slides
     pose = kinematics.forward(current)
     tx, ty, tz = pose.x + dx, pose.y + dy, pose.z + dz
     sol = kinematics.inverse(tx, ty, tz, pose.tilt)
@@ -101,6 +104,7 @@ def cartesian_target(current: dict[str, float], dx: float, dy: float, dz: float)
         raise SafetyError("unreachable", "That position is outside the arm's reach")
     target = dict(current)
     target.update(sol)
+    # sanity check: run FK on the answer and make sure it lands where we asked
     check = kinematics.forward(target)
     if math.dist((check.x, check.y, check.z), (tx, ty, tz)) > 1.0:
         raise SafetyError("ik_inconsistent", "Inverse kinematics did not reproduce the target")

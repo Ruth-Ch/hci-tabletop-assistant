@@ -1,12 +1,10 @@
-"""Research session logging (append-only JSON Lines + CSV export).
+"""
+session_logger.py - logs research sessions (one events.jsonl per session) + CSV export
 
-Privacy: participant IDs must be anonymous codes (e.g. P07). No names, video
-or audio are recorded. Camera screenshots are only saved when the researcher
-presses the screenshot button, and their file names are logged as events.
-
-Physical vs simulated outcomes are kept apart with the ``mode`` column. A
-"sent" or "reached" movement outcome only describes the arm command; whether a
-*task* succeeded is recorded separately by the researcher.
+Participant ids are anonymous codes only (P07 etc), no names.
+No video/audio is recorded. Screenshots only happen when someone clicks the button.
+The "mode" column keeps simulation and real-arm rows apart, don't mix them
+when analysing.
 """
 
 from __future__ import annotations
@@ -148,6 +146,8 @@ class SessionLogger:
             if not self.session:
                 return
             if self.task:
+                # count things per task for the tasks.csv. "interactions" = every
+                # button/key press that asked for a move (sent or refused) + stops
                 etype = event.get("event_type")
                 if etype in OPERATOR_EVENTS and event.get("outcome") not in ("already_latched",):
                     self.task["interactions"] += 1
@@ -248,7 +248,7 @@ class SessionLogger:
 
 def _safe_cell(value) -> str:
     text = "" if value is None else str(value)
-    # Prevent spreadsheet formula injection when opened in Excel.
+    # excel will run anything starting with = + - @ as a formula, so put a ' in front
     if text[:1] in ("=", "+", "-", "@") and not re.match(r"^-?\d+(\.\d+)?$", text):
         text = "'" + text
     return text

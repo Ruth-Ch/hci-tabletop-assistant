@@ -62,7 +62,7 @@ export interface Call {
 }
 
 export function installFakeServer(initial: AppState) {
-  const server = { state: initial, calls: [] as Call[], reject: null as null | { status: number; error: string; message: string } };
+  const server = { state: initial, calls: [] as Call[], reject: null as null | { status: number; error: string; message: string }, refusePreview: null as null | string };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
@@ -82,6 +82,15 @@ export function installFakeServer(initial: AppState) {
     if (path === "/api/sessions") return json({ sessions: [] });
     if (path === "/api/serial-ports") return json({ ports: [] });
     if (path === "/api/stop") return json({ latched: true });
+    if (path.startsWith("/api/preview/")) {
+      const refused = server.refusePreview;
+      return json({
+        ok: !refused, reason: refused, state_only: false, label: "Move forward 10 mm",
+        joints: { base: 0, shoulder: 0.1, elbow: Math.PI / 2, wrist: 0, roll: 0, gripper: 3.13 },
+        pose: { x: 356, y: 0, z: 223, tilt: 0, side: [[0, 0], [40, 237], [184, 237], [356, 223]], top: [[0, 0], [40, 0], [184, 0], [356, 0]] },
+        distance_mm: 10,
+      });
+    }
     if (path.startsWith("/api/move/")) {
       if (server.reject) return json(server.reject, server.reject.status);
       return json({ id: 1, status: "sent", label: "x", estimated_s: 0.5 });
