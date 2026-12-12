@@ -21,6 +21,8 @@ import secrets
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable
 
@@ -29,6 +31,25 @@ from .commissioning import Commissioning
 from .config_store import ConfigStore
 from .safety import SafetyError
 from .transports import HttpTransport, MockTransport, SerialTransport, Transport, TransportError
+
+@dataclass
+class Plan:
+    cmd: dict
+    category: str
+    label: str
+    target: dict
+    keys: tuple
+
+
+@contextmanager
+def _attach_target(target):
+    # if a check fails, remember the target it was checking so the preview can draw it
+    try:
+        yield
+    except SafetyError as exc:
+        exc.target = target
+        raise
+
 
 OWNER_TIMEOUT_S = 10.0      # browser tab that stops polling for this long loses control
 INIT_TIMEOUT_S = 25.0       # firmware INIT moves joints one by one, so give it a while
@@ -540,46 +561,45 @@ class RobotService:
                    requested_movement=label, outcome="sent", detail=result.encoded)
         return {"id": cmd_id, "status": "sent", "label": label, "estimated_s": round(estimate, 2)}
 
-    def move_cartesian(self, token, direction: str, step_mm: float, method: str = "button") -> dict:
+    # each move is split into "plan" (work out the target + run every check) and
+    # "execute" (actually send it). the preview endpoint only runs the plan part,
+    # so what you see in the preview is exactly what a real press would do.
+    # a planner raises SafetyError when the move isn't allowed; if it got as far
+    # as working out a target, that target is attached so the UI can draw it.
+
+    def _plan_cartesian(self, current, caps, cfg, direction: str, step_mm) -> Plan:
         # we don't use the firmware's xyz commands (see protocol.py). instead we do
         # the IK ourselves and send plain joint goals with a speed limit (T:102)
-        current = self._preflight(token, "cartesian")
-        caps = self.capabilities()
         step = safety.check_step(step_mm, caps["max_cartesian_step_mm"], "mm")
-        cfg = self.config.get()
         dx, dy, dz = safety.operator_to_robot(direction, step, cfg["operator_frame"]["facing_deg"])
         target, pose = safety.cartesian_target(current, dx, dy, dz)
-        safety.check_workspace(pose.x, pose.y, pose.z, cfg["workspace"])
-        # only base/shoulder/elbow/wrist change here, roll + gripper stay where they are
-        safety.check_joint_limits(target, cfg["joint_limits"], keys=("base", "shoulder", "elbow", "wrist"))
-        safety.check_joint_change(current, target, math.radians(cfg["cartesian"]["max_joint_change_deg"]))
+        with _attach_target(target):
+            safety.check_workspace(pose.x, pose.y, pose.z, cfg["workspace"])
+            # only base/shoulder/elbow/wrist change here, roll + gripper stay where they are
+            safety.check_joint_limits(target, cfg["joint_limits"], keys=("base", "shoulder", "elbow", "wrist"))
+            safety.check_joint_change(current, target, math.radians(cfg["cartesian"]["max_joint_change_deg"]))
         m = cfg["motion"]
-        cmd = protocol.all_joints(target, m["joint_speed"], m["joint_acc"])
-        return self._execute(cmd, category="cartesian", label=f"Move {direction} {step:g} mm",
-                             method=method, target=target, keys=protocol.JOINT_KEYS[:5], current=current)
+        return Plan(protocol.all_joints(target, m["joint_speed"], m["joint_acc"]), "cartesian",
+                    f"Move {direction} {step:g} mm", target, protocol.JOINT_KEYS[:5])
 
-    def move_joint(self, token, joint: str, sign: int, step_deg: float, method: str = "button",
-                   category: str = "joint") -> dict:
+    def _plan_joint(self, current, caps, cfg, joint: str, sign: int, step_deg, category="joint") -> Plan:
         if joint not in protocol.JOINT_KEYS or joint == "gripper":
             raise SafetyError("bad_joint", "Unknown joint (use the gripper controls for the gripper)")
         if sign not in (1, -1):
             raise SafetyError("bad_direction", "Direction must be +1 or -1")
-        current = self._preflight(token, "joint")
-        step = safety.check_step(step_deg, self.capabilities()["max_joint_step_deg"], "°")
-        cfg = self.config.get()
+        step = safety.check_step(step_deg, caps["max_joint_step_deg"], "°")
         lo, hi = cfg["joint_limits"][joint]
         value, clamped = safety.clamp_jog(current[joint], sign * math.radians(step), lo, hi)
         target = dict(current)
         target[joint] = value
         m = cfg["motion"]
-        cmd = protocol.single_joint(joint, value, m["joint_speed"], m["joint_acc"])
         spec = protocol.JOINT_BY_KEY[joint]
         label = f"{spec.label} {'+' if sign > 0 else '-'}{step:g}°" + (" (stopped at limit)" if clamped else "")
-        return self._execute(cmd, category=category, label=label, method=method, target=target,
-                             keys=(joint,), current=current)
+        return Plan(protocol.single_joint(joint, value, m["joint_speed"], m["joint_acc"]), category,
+                    label, target, (joint,))
 
-    def move_orientation(self, token, action: str, step_deg: float, method: str = "button") -> dict:
-        frame = self.config.section("operator_frame")
+    def _plan_orientation(self, current, caps, cfg, action: str, step_deg) -> Plan:
+        frame = cfg["operator_frame"]
         mapping = {
             "tilt_down": ("wrist", frame["tilt_down_sign"]),
             "tilt_up": ("wrist", -frame["tilt_down_sign"]),
@@ -589,13 +609,10 @@ class RobotService:
         if action not in mapping:
             raise SafetyError("bad_action", "Unknown orientation action")
         joint, sign = mapping[action]
-        return self.move_joint(token, joint, sign, step_deg, method, category="orientation")
+        return self._plan_joint(current, caps, cfg, joint, sign, step_deg, category="orientation")
 
-    def move_gripper(self, token, action: str, step_deg: float | None = None, method: str = "button") -> dict:
-        current = self._preflight(token, "gripper")
-        cfg = self.config.get()
+    def _plan_gripper(self, current, caps, cfg, action: str, step_deg=None) -> Plan:
         g, lim = cfg["gripper"], cfg["joint_limits"]["gripper"]
-        caps = self.capabilities()
         if action == "open":
             value, label = g["open_rad"], "Open gripper"
         elif action == "grip":
@@ -607,46 +624,129 @@ class RobotService:
             label = f"Gripper {'close' if sign > 0 else 'open'} {step:g}°" + (" (at limit)" if clamped else "")
         else:
             raise SafetyError("bad_action", "Unknown gripper action")
-        if caps["restricted"] and action in ("open", "grip"):
-            raise SafetyError("restricted", "Full open/grip is disabled until gripper values are verified; "
-                                            "use the small steps")
-        if not lim[0] - 1e-9 <= value <= lim[1] + 1e-9:
-            raise SafetyError("joint_limit", "Gripper target is outside the configured gripper limits")
         target = dict(current)
         target["gripper"] = value
+        with _attach_target(target):
+            if caps["restricted"] and action in ("open", "grip"):
+                raise SafetyError("restricted", "Full open/grip is disabled until gripper values are verified; "
+                                                "use the small steps")
+            if not lim[0] - 1e-9 <= value <= lim[1] + 1e-9:
+                raise SafetyError("joint_limit", "Gripper target is outside the configured gripper limits")
         m = cfg["motion"]
-        cmd = protocol.gripper(value, m["gripper_speed"], m["gripper_acc"])
-        return self._execute(cmd, category="gripper", label=label, method=method, target=target,
-                             keys=("gripper",), current=current)
+        return Plan(protocol.gripper(value, m["gripper_speed"], m["gripper_acc"]), "gripper", label,
+                    target, ("gripper",))
 
-    def move_to_joints(self, token, joints: dict[str, float], label: str, confirm: bool,
-                       method: str = "preset") -> dict:
-        if confirm is not True:
-            raise SafetyError("confirm_required", "Confirm the move after checking the path is clear")
-        current = self._preflight(token, "presets")
-        cfg = self.config.get()
+    def _plan_joints(self, current, caps, cfg, joints: dict[str, float], label: str) -> Plan:
         target = {k: float(joints[k]) for k in protocol.JOINT_KEYS}
         # right after firmware INIT the gripper reads ~3.14 which is just past our
         # 3.13 closed limit, so a preset saved then would always get refused.
         # clamp it inside the limits instead (slightly more open = safe side)
         g_lo, g_hi = cfg["joint_limits"]["gripper"]
         target["gripper"] = min(g_hi, max(g_lo, target["gripper"]))
-        safety.check_joint_limits(target, cfg["joint_limits"])
-        pose = kinematics.forward(target)
-        safety.check_workspace(pose.x, pose.y, pose.z, cfg["workspace"])
-        here = kinematics.forward(current)
-        travel = math.dist((here.x, here.y, here.z), (pose.x, pose.y, pose.z))
-        if travel > cfg["presets"]["max_travel_mm"]:
-            raise SafetyError("too_far", f"Saved position is {travel:.0f} mm away; the limit is "
-                                         f"{cfg['presets']['max_travel_mm']:g} mm. Move closer first.")
-        biggest = max(abs(target[k] - current[k]) for k in protocol.JOINT_KEYS[:5])
-        if math.degrees(biggest) > cfg["presets"]["max_joint_travel_deg"]:
-            raise SafetyError("too_far", f"A joint would turn {math.degrees(biggest):.0f}°; the limit is "
-                                         f"{cfg['presets']['max_joint_travel_deg']:g}°. Move closer first.")
+        with _attach_target(target):
+            safety.check_joint_limits(target, cfg["joint_limits"])
+            pose = kinematics.forward(target)
+            safety.check_workspace(pose.x, pose.y, pose.z, cfg["workspace"])
+            here = kinematics.forward(current)
+            travel = math.dist((here.x, here.y, here.z), (pose.x, pose.y, pose.z))
+            if travel > cfg["presets"]["max_travel_mm"]:
+                raise SafetyError("too_far", f"Saved position is {travel:.0f} mm away; the limit is "
+                                             f"{cfg['presets']['max_travel_mm']:g} mm. Move closer first.")
+            biggest = max(abs(target[k] - current[k]) for k in protocol.JOINT_KEYS[:5])
+            if math.degrees(biggest) > cfg["presets"]["max_joint_travel_deg"]:
+                raise SafetyError("too_far", f"A joint would turn {math.degrees(biggest):.0f}°; the limit is "
+                                             f"{cfg['presets']['max_joint_travel_deg']:g}°. Move closer first.")
         m = cfg["motion"]
-        cmd = protocol.all_joints(target, m["joint_speed"], m["joint_acc"])
-        return self._execute(cmd, category="preset", label=label, method=method, target=target,
-                             keys=protocol.JOINT_KEYS, current=current)
+        return Plan(protocol.all_joints(target, m["joint_speed"], m["joint_acc"]), "preset", label,
+                    target, protocol.JOINT_KEYS)
+
+    def _run(self, plan: Plan, method: str, current) -> dict:
+        return self._execute(plan.cmd, category=plan.category, label=plan.label, method=method,
+                             target=plan.target, keys=plan.keys, current=current)
+
+    def move_cartesian(self, token, direction: str, step_mm: float, method: str = "button") -> dict:
+        current = self._preflight(token, "cartesian")
+        plan = self._plan_cartesian(current, self.capabilities(), self.config.get(), direction, step_mm)
+        return self._run(plan, method, current)
+
+    def move_joint(self, token, joint: str, sign: int, step_deg: float, method: str = "button",
+                   category: str = "joint") -> dict:
+        if joint not in protocol.JOINT_KEYS or joint == "gripper":
+            raise SafetyError("bad_joint", "Unknown joint (use the gripper controls for the gripper)")
+        if sign not in (1, -1):
+            raise SafetyError("bad_direction", "Direction must be +1 or -1")
+        current = self._preflight(token, "joint")
+        plan = self._plan_joint(current, self.capabilities(), self.config.get(), joint, sign, step_deg, category)
+        return self._run(plan, method, current)
+
+    def move_orientation(self, token, action: str, step_deg: float, method: str = "button") -> dict:
+        if action not in ("tilt_down", "tilt_up", "rotate_cw", "rotate_ccw"):
+            raise SafetyError("bad_action", "Unknown orientation action")
+        current = self._preflight(token, "joint")
+        plan = self._plan_orientation(current, self.capabilities(), self.config.get(), action, step_deg)
+        return self._run(plan, method, current)
+
+    def move_gripper(self, token, action: str, step_deg: float | None = None, method: str = "button") -> dict:
+        current = self._preflight(token, "gripper")
+        plan = self._plan_gripper(current, self.capabilities(), self.config.get(), action, step_deg)
+        return self._run(plan, method, current)
+
+    def move_to_joints(self, token, joints: dict[str, float], label: str, confirm: bool,
+                       method: str = "preset") -> dict:
+        if confirm is not True:
+            raise SafetyError("confirm_required", "Confirm the move after checking the path is clear")
+        current = self._preflight(token, "presets")
+        plan = self._plan_joints(current, self.capabilities(), self.config.get(), joints, label)
+        return self._run(plan, method, current)
+
+    # ------------------------------------------------------------- preview
+    _PREVIEW_CAP = {"cartesian": "cartesian", "joint": "joint", "orientation": "joint",
+                    "gripper": "gripper", "joints": "presets"}
+
+    def preview(self, kind: str, params: dict) -> dict:
+        """Where would this press land, and would it be allowed? Never sends anything."""
+        if kind not in self._PREVIEW_CAP:
+            raise SafetyError("bad_request", "Unknown preview kind")
+        with self._lock:
+            if not self._fresh():
+                return {"ok": False, "reason": "No position feedback", "label": "", "pose": None, "joints": None}
+            current = dict(self.feedback.joints)
+            caps = self.capabilities()
+            cfg = self.config.get()
+        cap = caps[self._PREVIEW_CAP[kind]]
+        state_reason = None if cap["allowed"] else cap["reason"]
+        target, label, reason = None, "", state_reason
+        try:
+            if kind == "cartesian":
+                plan = self._plan_cartesian(current, caps, cfg, params.get("direction"), params.get("step_mm"))
+            elif kind == "joint":
+                plan = self._plan_joint(current, caps, cfg, params.get("joint"), params.get("sign"), params.get("step_deg"))
+            elif kind == "orientation":
+                plan = self._plan_orientation(current, caps, cfg, params.get("action"), params.get("step_deg"))
+            elif kind == "gripper":
+                plan = self._plan_gripper(current, caps, cfg, params.get("action"), params.get("step_deg"))
+            else:
+                joints = params.get("joints")
+                if not isinstance(joints, dict) or set(joints) != set(protocol.JOINT_KEYS):
+                    raise SafetyError("bad_request", "joints must contain every joint")
+                plan = self._plan_joints(current, caps, cfg, joints, params.get("label") or "Saved position")
+            target, label = plan.target, plan.label
+        except SafetyError as exc:
+            target = getattr(exc, "target", None)
+            reason = exc.message
+        except (TypeError, ValueError, KeyError):
+            raise SafetyError("bad_request", "Invalid preview request")
+        pose = kinematics.forward(target) if target else None
+        here = kinematics.forward(current)
+        return {
+            "ok": reason is None,
+            "reason": reason,
+            "state_only": reason is not None and reason == state_reason,   # move is fine, control just isn't on
+            "label": label,
+            "joints": target,
+            "pose": pose.as_dict() if pose else None,
+            "distance_mm": round(math.dist((here.x, here.y, here.z), (pose.x, pose.y, pose.z)), 1) if pose else None,
+        }
 
     def move_init(self, token, confirm: bool, method: str = "button") -> dict:
         if confirm is not True:

@@ -251,6 +251,19 @@ def create_app(data_dir: str | None = None, transport_factory=default_transport_
         return move("init", "initial position",
                     lambda: robot.move_init(token(), d.get("confirm") is True, method_of(d)))
 
+    @app.post("/api/preview/<kind>")
+    def preview(kind: str):
+        # read-only "what would this press do". runs the same checks as the real
+        # move but never sends anything, so no control token needed
+        d = body()
+        if kind == "preset":
+            p = presets.get(str(d.get("id", "")))
+            if p["mode"] != robot.mode:
+                return jsonify(ok=False, reason=f"Saved in {p['mode']} mode", label=p["name"],
+                               pose=None, joints=None, state_only=False, distance_mm=None)
+            return jsonify(robot.preview("joints", {"joints": p["joints"], "label": p["name"]}))
+        return jsonify(robot.preview(kind, d))
+
     # ------------------------------------------------------------- presets
     @app.get("/api/presets")
     def list_presets():
