@@ -104,7 +104,7 @@ export function TopBar({ open }: { open: (d: DialogName) => void }) {
           <kbd aria-hidden>Esc</kbd>
         </button>
         <span id="stop-help" className="sr-only">
-          Software stop: blocks all further commands from this application. It does not cut power. Use the arm's power switch in an emergency.
+          Software stop. Stops this app sending anything else. It doesn't cut power, use the arm's power switch for that.
         </span>
       </div>
     </header>

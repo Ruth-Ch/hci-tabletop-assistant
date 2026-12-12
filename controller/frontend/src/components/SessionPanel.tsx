@@ -56,7 +56,7 @@ export function SessionPanel() {
           </label>
           <button className="btn btn-primary" type="submit"><Play size={16} aria-hidden /> Start session</button>
         </form>
-        <p className="fine-print">Do not enter names or other identifying details. No video or audio is recorded; screenshots are saved only when you press the screenshot button.</p>
+        <p className="fine-print">Use a code like P07, no names. No video or audio is recorded.</p>
         <PastSessions past={past} />
       </div>
     );
@@ -106,7 +106,7 @@ export function SessionPanel() {
                   </button>
                 ))}
               </div>
-              <p className="fine-print">Record what physically happened. A command reported as "reached" does not mean the task succeeded.</p>
+              <p className="fine-print">Pick the outcome based on what happened at the table.</p>
             </div>
           )}
         </div>

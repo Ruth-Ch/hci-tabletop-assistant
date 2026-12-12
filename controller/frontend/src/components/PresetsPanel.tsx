@@ -83,7 +83,7 @@ export function PresetsPanel() {
           ))}
         </ul>
       )}
-      <p className="fine-print">Each move to a saved position is validated against limits and travel distance, but the path between positions is not checked for obstacles. Automatic sequence playback is disabled.</p>
+      <p className="fine-print">Each move is checked against the limits and a max distance. The path in between isn't checked for obstacles.</p>
 
       {goTo && <GoDialog preset={goTo} onClose={() => setGoTo(null)} />}
       {confirmDelete && (
@@ -92,7 +92,7 @@ export function PresetsPanel() {
             <button className="btn" onClick={() => setConfirmDelete(null)}>Cancel</button>
             <button className="btn btn-danger" onClick={() => run("Deleted", () => api.del(`/api/presets/${confirmDelete.id}`)).then(() => { setConfirmDelete(null); load(); })}>Delete</button>
           </>}>
-          <p>This removes the saved position from this computer. Export first if you may need it again.</p>
+          <p>Deletes it from this computer. Export first if you might want it back.</p>
         </Dialog>
       )}
     </div>
@@ -115,7 +115,7 @@ function GoDialog({ preset, onClose }: { preset: Preset; onClose: () => void }) 
         </button>
       </>}>
       <p>Target: x {fmtNum(preset.pose.x, 0)}, y {fmtNum(preset.pose.y, 0)}, z {fmtNum(preset.pose.z, 0)} mm{dist !== null ? ` — about ${fmtNum(dist, 0)} mm from here` : ""}.</p>
-      <p className="warn-text">All joints move together at the configured servo speed. The path is <strong>not</strong> checked for obstacles, even if both positions are safe on their own.</p>
+      <p className="warn-text">All joints move at once. Nothing checks the path for obstacles, so watch the arm.</p>
       {!cap?.allowed && <p className="blocked-note">Unavailable: {cap?.reason}</p>}
       <label className="check check-lg">
         <input type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} />

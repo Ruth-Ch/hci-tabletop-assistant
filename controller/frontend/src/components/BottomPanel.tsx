@@ -93,7 +93,7 @@ function PositionTab() {
           })}
         </tbody>
       </table>
-      <p className="fine-print">Feedback age {fmtNum((t.age_s ?? 0) * 1000, 0)} ms · {state!.robot.feedback_count} updates · "Last requested" is what was asked for, not proof it was reached.</p>
+      <p className="fine-print">Feedback {fmtNum((t.age_s ?? 0) * 1000, 0)} ms old · {state!.robot.feedback_count} updates</p>
     </div>
   );
 }

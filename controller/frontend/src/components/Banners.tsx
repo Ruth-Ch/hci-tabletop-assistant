@@ -54,7 +54,7 @@ export function Banners({ open }: { open: (d: DialogName) => void }) {
           <button type="button" className="btn" onClick={() => open("connect")}>Connect to arm…</button>
           <button type="button" className="btn btn-primary" onClick={() => startSimulation()}>Start simulation</button>
         </div>}>
-        <strong>Not connected.</strong> Start the simulation to try the controls with a virtual arm, or connect the real arm over USB.
+        <strong>Not connected.</strong> Start the simulation to try things out, or connect the arm over USB.
       </Strip>,
     );
   } else if (r && !r.control_enabled && (!r.owner || hasControl)) {
@@ -64,7 +64,7 @@ export function Banners({ open }: { open: (d: DialogName) => void }) {
         action={sim
           ? <button type="button" className="btn btn-primary" onClick={() => startSimulation()}>Enable simulated control</button>
           : <button type="button" className="btn btn-primary" onClick={() => open("enable")}>Enable control…</button>}>
-        <strong>Control is off.</strong> {sim ? "The virtual arm is ready; enable control to move it." : "Connected and receiving feedback; the arm will not move until you enable control."}
+        <strong>Control is off.</strong> {sim ? "The virtual arm is ready." : "Connected and getting feedback. Turn control on to move the arm."}
       </Strip>,
     );
   }
@@ -73,7 +73,7 @@ export function Banners({ open }: { open: (d: DialogName) => void }) {
     out.push(
       <Strip key="owner" tone="warn" icon={<Users size={18} />}
         action={<button type="button" className="btn btn-primary" onClick={() => (r.mode === "simulation" ? startSimulation() : claim(true))}>Take over</button>}>
-        <strong>Another console holds control</strong> since {fmtTime(r.owner.since)} — usually another browser tab or window with this page open. This page can still press STOP.
+        <strong>Another tab has control</strong> since {fmtTime(r.owner.since)}. Close it or take over here. STOP works from any tab.
       </Strip>,
     );
   }
@@ -87,7 +87,7 @@ export function Banners({ open }: { open: (d: DialogName) => void }) {
   if (r?.connection.status === "connected" && r.kinematics_check.ok === false) {
     out.push(
       <Strip key="kin" tone="warn" icon={<AlertTriangle size={18} />}>
-        <strong>Kinematic model mismatch</strong> ({r.kinematics_check.error_mm} mm). Direction moves and saved positions are disabled; joint controls still work.
+        <strong>Kinematic model mismatch</strong> ({r.kinematics_check.error_mm} mm). Arrow moves and saved positions are off, joint controls still work.
       </Strip>,
     );
   }

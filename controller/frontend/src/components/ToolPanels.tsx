@@ -39,7 +39,7 @@ export function GripperPanel() {
           blockedReason={fullReason} repeat={false} waitForIdle={waitForIdle} onStep={(m) => moveGripper("open", null, m)}>
           Open
         </MoveButton>
-        <MoveButton className="tool-btn" label="Close to grip position" hint={`Close to the configured grip value (${g?.grip_rad ?? "?"} rad), not fully`} icon={<Grip size={20} />} shortcut="G"
+        <MoveButton className="tool-btn" label="Close to grip position" hint={`Close to the grip value, ${g?.grip_rad ?? "?"} rad`} icon={<Grip size={20} />} shortcut="G"
           blockedReason={fullReason} repeat={false} waitForIdle={waitForIdle} onStep={(m) => moveGripper("grip", null, m)}>
           Grip
         </MoveButton>
@@ -73,7 +73,7 @@ export function GripperPanel() {
           options={[{ value: "fine", label: "Fine" }, { value: "normal", label: "Normal" }]} />
       </div>
       <Blocked reason={restricted && !reason ? fullReason : reason} />
-      <p className="fine-print">Shows position, not jaw width. Grip stops at {g?.grip_rad ?? "?"} rad{g && !g.verified ? " (provisional)" : ""}, short of fully closed.</p>
+      <p className="fine-print">Grip closes to {g?.grip_rad ?? "?"} rad{g && !g.verified ? " (provisional)" : ""}. Fully closed is {g?.closed_rad ?? "?"} rad.</p>
     </Panel>
   );
 }
@@ -133,7 +133,7 @@ export function WristPanel() {
         </div>
       </div>
       <Blocked reason={reason} />
-      <p className="fine-print">Step size is shared with the joint controls. Directions are provisional until verified on the arm.</p>
+      <p className="fine-print">Same step size as the joint panel. Check the directions on the real arm before trusting them.</p>
     </Panel>
   );
 }
@@ -200,7 +200,7 @@ export function JointWorkspace() {
           })}
         </ul>
         <Blocked reason={reason} />
-        <p className="fine-print">Limits from Settings{lim && !lim.verified ? " (not yet verified on the arm)" : ""}. Joints stop at a limit instead of passing it. The gripper has its own panel.</p>
+        <p className="fine-print">Limits come from Settings{lim && !lim.verified ? " and haven't been checked on the arm yet" : ""}. A joint stops at its limit.</p>
       </div>
     </details>
   );

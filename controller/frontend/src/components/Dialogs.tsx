@@ -58,7 +58,7 @@ export function ConnectionDialog({ onClose }: { onClose: () => void }) {
         <div>
           <p>Connected via <strong>{r?.connection.kind}</strong> since {fmtTime(r?.connection.since)}.</p>
           <pre className="code-block">{JSON.stringify(r?.connection.details, null, 2)}</pre>
-          <p className="fine-print">Disconnecting does not move the arm. The servos keep holding their last position.</p>
+          <p className="fine-print">Disconnecting doesn't move the arm, the servos hold where they are.</p>
         </div>
       ) : (
         <>
@@ -66,7 +66,7 @@ export function ConnectionDialog({ onClose }: { onClose: () => void }) {
           <fieldset className="choice-cards">
             <legend>How should this console reach the arm?</legend>
             {([
-              ["simulation", <FlaskConical key="i" size={22} />, "Simulation", "No hardware. A virtual arm you can move straight away — for practice, demos and development."],
+              ["simulation", <FlaskConical key="i" size={22} />, "Simulation", "No hardware. A virtual arm to practise and demo with."],
               ["serial", <Cable key="i" size={22} />, "USB serial (recommended)", "Reliable position feedback, 115200 baud."],
               ["http", <Wifi key="i" size={22} />, "Wi‑Fi (HTTP)", "Join the arm's RoArm‑M3 network. Feedback over Wi‑Fi is unverified, so movement stays disabled until it has been checked against USB."],
             ] as const).map(([k, icon, title, text]) => (
@@ -99,9 +99,9 @@ export function ConnectionDialog({ onClose }: { onClose: () => void }) {
             <div className="callout">
               <strong>Before connecting to the real arm</strong>
               <ul>
-                <li>Close the manufacturer web page (192.168.4.1) on every phone and laptop. This software cannot detect or block other controllers.</li>
-                <li>Make sure no other program (arm.py, Arduino IDE, a serial monitor) is using the USB port.</li>
-                <li>Connecting never moves the arm. Physical control must then be enabled separately.</li>
+                <li>Close the Waveshare web page (192.168.4.1) on every phone and laptop. This app can't see other controllers.</li>
+                <li>Close anything else using the USB port (Arduino IDE, a serial monitor, old scripts).</li>
+                <li>Connecting won't move the arm. You turn control on after.</li>
               </ul>
             </div>
           )}
@@ -130,7 +130,7 @@ export function EnableDialog({ onClose, openSettings }: { onClose: () => void; o
       </>}>
       {hw ? (
         <>
-          <p>The arm will only move when you press a control. Every press sends one small, speed‑limited step.</p>
+          <p>The arm only moves when you press something, one small step per press.</p>
           <h3 className="mini-head">Safety checklist</h3>
           <ul className="caps">
             {safetyItems.map((i) => (
@@ -143,7 +143,7 @@ export function EnableDialog({ onClose, openSettings }: { onClose: () => void; o
             <p className="blocked-note">Complete the safety items first. <button className="link-btn" onClick={() => { onClose(); openSettings(); }}>Open checklist</button></p>
           )}
           {!com?.complete && com?.safety_complete && (
-            <p className="warn-text">Verification is not finished, so control will start in <strong>commissioning mode</strong>: smallest steps only, no saved positions or INIT.</p>
+            <p className="warn-text">The checklist isn't finished, so you'll be in <strong>commissioning mode</strong>: smallest steps only, no saved positions or INIT.</p>
           )}
           <label className="check check-lg">
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
@@ -151,7 +151,7 @@ export function EnableDialog({ onClose, openSettings }: { onClose: () => void; o
           </label>
         </>
       ) : (
-        <p>This enables the on‑screen controls for the simulated arm. Nothing physical will move.</p>
+        <p>Turns on the controls for the virtual arm.</p>
       )}
     </Dialog>
   );
@@ -172,7 +172,7 @@ export function AckDialog({ onClose }: { onClose: () => void }) {
       </>}>
       {latch && <p><strong>{latch.reason}</strong> at {fmtTime(latch.at)}.</p>}
       {latch?.kind === "fault" && <p>Physical control has been switched off. After acknowledging, reconnect if needed and enable control again.</p>}
-      <p>The arm is <strong>not</strong> moved by acknowledging and will not return home.</p>
+      <p>Acknowledging doesn't move the arm.</p>
       <label className="check check-lg">
         <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
         I have looked at the arm: it is stationary, the workspace is clear and it is safe to continue.
@@ -194,8 +194,8 @@ export function InitDialog({ onClose }: { onClose: () => void }) {
           Move to initial position
         </button>
       </>}>
-      <p className="warn-text">This runs the firmware's own INIT routine (T:100). In the reviewed firmware it moves each joint in turn at the firmware's speed (faster than this app's steps), re‑zeroes one shoulder servo, and cuts torque on all servos if a servo stops responding.</p>
-      <p>The arm swings up to its reference pose about 35 cm in front of the base. Make sure that space is clear.</p>
+      <p className="warn-text">Runs the firmware's INIT (T:100). It moves each joint in turn, faster than our steps, re‑zeroes a shoulder servo, and turns torque off everywhere if a servo stops answering.</p>
+      <p>The arm ends up about 35 cm in front of the base, so clear that space.</p>
       {!cap?.allowed && <p className="blocked-note">Unavailable: {cap?.reason}</p>}
       <label className="check check-lg">
         <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
@@ -210,7 +210,7 @@ export function ShortcutsDialog({ shortcuts, onClose }: { shortcuts: Shortcut[];
   const groups = ["Move", "Wrist", "Gripper", "General"] as const;
   return (
     <Dialog title="Keyboard shortcuts" onClose={onClose} wide>
-      <p>Every shortcut is a single key: no key combinations are needed. Holding a key does not repeat a movement. Shortcuts are ignored while you type in a field or use a dialog.</p>
+      <p>All shortcuts are single keys. Holding a key won't repeat the move, and shortcuts are off while you're typing or in a dialog.</p>
       <div className="shortcut-grid">
         <section>
           <h3 className="mini-head">Safety</h3>
@@ -281,7 +281,7 @@ export function DiagnosticsDialog({ onClose }: { onClose: () => void }) {
           <pre className="code-block">{d?.last_command ? JSON.stringify(d.last_command, null, 2) : "—"}</pre>
           <h3 className="mini-head">Commands this app may send</h3>
           <ul className="small">{d && Object.entries(d.allowed_commands).map(([k, v]) => <li key={k}><code>T:{k}</code> {v}</li>)}</ul>
-          <p className="fine-print">There is no raw command console: every command goes through the same validation as the buttons.</p>
+          <p className="fine-print">There's no raw command box. Everything goes through the same checks as the buttons.</p>
         </section>
         <section>
           <h3 className="mini-head">Errors</h3>

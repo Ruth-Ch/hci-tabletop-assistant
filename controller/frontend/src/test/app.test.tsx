@@ -174,7 +174,7 @@ describe("dialogs and accessibility", () => {
     fireEvent.keyDown(document.body, { key: "?" });
     const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
     expect(within(dialog).getByText("Raise gripper")).toBeInTheDocument();
-    expect(within(dialog).getByText(/no key combinations/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/All shortcuts are single keys/)).toBeInTheDocument();
   });
 
   it("text size preference scales the root font", async () => {
@@ -188,7 +188,7 @@ describe("dialogs and accessibility", () => {
   it("another console holding control is shown and can be taken over", async () => {
     const server = installFakeServer(makeState({ connected: true, owner: "someone-else" }));
     renderApp();
-    expect(await screen.findByText("Another console holds control")).toBeInTheDocument();
+    expect(await screen.findByText("Another tab has control")).toBeInTheDocument();
     expect(server.calls.some((c) => c.path === "/api/control/claim")).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Take over" }));
     await waitFor(() => expect(server.calls.find((c) => c.path === "/api/control/claim")?.body).toMatchObject({ takeover: true }));

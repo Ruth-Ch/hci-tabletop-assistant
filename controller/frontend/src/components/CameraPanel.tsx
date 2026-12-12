@@ -126,10 +126,10 @@ export function CameraPanel() {
           ) : (
             <div className="camera-empty">
               <CameraOff size={22} aria-hidden />
-              <p>{cam?.status === "error" ? cam.error : running ? "Waiting for the first image…" : "Camera off — the controller works without it."}</p>
+              <p>{cam?.status === "error" ? cam.error : running ? "Waiting for the first image…" : "Camera is off."}</p>
             </div>
           )}
-          {cam?.status === "warming_up" && <span className="frame-badge">Warming up — image may look dark</span>}
+          {cam?.status === "warming_up" && <span className="frame-badge">Warming up, picture may be dark</span>}
         </div>
 
         <div className="camera-toolbar" data-shortcuts="off">
@@ -166,7 +166,7 @@ export function CameraPanel() {
             <Expand size={15} aria-hidden />
           </button>
         </div>
-        <p className="fine-print">Detections are display-only and never move the arm. Nothing is recorded unless you press the screenshot button.</p>
+        <p className="fine-print">Detection boxes are only drawn on the picture. Nothing is saved unless you take a screenshot.</p>
       </div>
     </section>
   );
